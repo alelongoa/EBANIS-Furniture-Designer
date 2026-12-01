@@ -1,0 +1,39 @@
+{
+  "name": "ebanis-designer",
+  "version": "0.1.0",
+  "description": "EBANIS Designer - configuratore 3D di mobili, esploso e distinta pezzi",
+  "main": "main.js",
+  "author": "EBANIS",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "dist": "electron-builder --win portable --publish never"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "it.ebanis.designer",
+    "productName": "EBANIS Designer",
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**",
+      "node_modules/three/build/three.module.js",
+      "node_modules/three/examples/jsm/controls/**",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable"
+    },
+    "portable": {
+      "artifactName": "EBANIS-Designer-${version}.exe"
+    }
+  }
+}

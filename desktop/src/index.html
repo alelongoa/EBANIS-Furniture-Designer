@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Zs/LzZv0howcOnXgC/aEDb/6qzgM8vMMjcqaRLlRdOI='; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>EBANIS Designer</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "../node_modules/three/build/three.module.js",
+  "three/addons/": "../node_modules/three/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<header>
+  <h1>EBANIS Designer</h1>
+  <div class="azioni">
+    <button id="btn-apri">Apri progetto</button>
+    <button id="btn-salva">Salva progetto</button>
+    <button id="btn-csv">Esporta distinta CSV</button>
+  </div>
+</header>
+<main>
+  <aside id="pannello"></aside>
+  <section id="centro">
+    <div id="vista"><div id="tooltip" hidden></div></div>
+    <div id="barra-vista">
+      <label>Esploso <input type="range" id="esploso" min="0" max="100" value="0"></label>
+      <label><input type="checkbox" id="nomi"> Nomi pezzi</label>
+      <button id="btn-reset">Reset vista</button>
+    </div>
+    <div id="distinta-box">
+      <div id="totali"></div>
+      <div class="scroll"><table id="distinta"></table></div>
+    </div>
+  </section>
+</main>
+<script type="module" src="renderer.js"></script>
+</body>
+</html>
