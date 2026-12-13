@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cabinet Studio – Fase 1</title>
+<meta name="claude:search" content="Progettista di mobili parametrici a corpo: imposti dimensioni, spessore, ripiani, ante e cassetti e vedi il mobile in 3D da ruotare, con ante e cassetti apribili e vista esplosa. Genera la distinta di taglio, la lista della ferramenta e dei materiali. Simile a un software CAD per falegnami come SmartCabinet o KorpusCraft.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f766e">
+<style>
+:root{--bg:#f4f5f7;--panel:#fff;--line:#e2e5ea;--ink:#1d2430;--mut:#6b7482;--acc:#0f766e;--acc2:#e6f4f2}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font-size:16px;margin:0}
+header .tag{font-size:12px;color:var(--mut)}
+main{display:grid;grid-template-columns:330px 1fr;height:calc(100% - 49px)}
+aside{overflow:auto;background:var(--panel);border-right:1px solid var(--line);padding:12px 14px}
+section.box{margin-bottom:14px}
+section.box h2{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:0 0 8px}
+.row{display:grid;grid-template-columns:1fr 78px;gap:6px 8px;align-items:center;margin-bottom:6px}
+.row label{grid-column:1/3;font-size:13px}
+.row input[type=range]{width:100%;margin:0}
+input[type=number],input[type=text],select{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff}
+.sel{margin-bottom:8px}.sel label{display:block;font-size:13px;margin-bottom:3px}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;padding:6px 10px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer;color:var(--ink)}
+button:hover{border-color:var(--acc)}
+button.on,button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+.content{display:flex;flex-direction:column;min-width:0;min-height:0}
+.tabs{display:flex;gap:4px;padding:8px 12px 0;background:var(--panel);border-bottom:1px solid var(--line)}
+.tabs button{border:none;border-bottom:3px solid transparent;border-radius:0;background:none;padding:8px 12px}
+.tabs button.on{color:var(--acc);border-bottom-color:var(--acc);background:none}
+.pane{flex:1;min-height:0;display:none;position:relative}
+.pane.on{display:block}
+#p3d{background:#eef0f3}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.hud{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:rgba(255,255,255,.92);padding:6px 8px;border-radius:8px;border:1px solid var(--line)}
+.hud label{font-size:12px;color:var(--mut)}
+.hud input[type=range]{width:90px}
+.info{position:absolute;right:10px;bottom:10px;background:rgba(255,255,255,.92);padding:6px 10px;border-radius:8px;border:1px solid var(--line);font-size:12px}
+.scroll{overflow:auto;padding:14px;height:100%}
+table{border-collapse:collapse;width:100%;background:#fff;border:1px solid var(--line)}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{background:#f0f2f5;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+h3{margin:18px 0 8px;font-size:14px}h3:first-child{margin-top:0}
+.sum{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.sum div{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.sum b{display:block;font-size:18px}
+.note{color:var(--mut);font-size:12px;margin-top:8px}
+@media(max-width:820px){main{grid-template-columns:1fr;height:auto}aside{border-right:0;border-bottom:1px solid var(--line);max-height:none}.content{height:80vh}html,body{height:auto}}
+</style>
+</head>
+<body>
+<header><h1>Cabinet Studio</h1><span class="tag">Fase 1 · progettazione, distinta di taglio, ferramenta</span></header>
+<main>
+<aside id="side"></aside>
+<div class="content">
+  <div class="tabs">
+    <button data-t="p3d" class="on">3D</button>
+    <button data-t="pcut">Distinta di taglio</button>
+    <button data-t="phw">Ferramenta e materiali</button>
+  </div>
+  <div class="pane on" id="p3d">
+    <canvas id="cv"></canvas>
+    <div class="hud">
+      <button data-v="3d">3D</button><button data-v="f">Fronte</button><button data-v="l">Lato</button><button data-v="a">Alto</button>
+      <button id="bDoors">Apri ante</button><button id="bDr">Apri cassetti</button>
+      <label>Esploso <input type="range" id="expl" min="0" max="100" value="0"></label>
+    </div>
+    <div class="info" id="info"></div>
+  </div>
+  <div class="pane" id="pcut"><div class="scroll" id="cutBox"></div></div>
+  <div class="pane" id="phw"><div class="scroll" id="hwBox"></div></div>
+</div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const MATS={
+  bianco:{n:'Bianco',c:0xf2f2ee},rovere:{n:'Rovere',c:0xc29a6b},noce:{n:'Noce',c:0x6f4a2d},
+  grigio:{n:'Grigio',c:0x9aa0a6},antracite:{n:'Antracite',c:0x3a3d40},nero:{n:'Nero',c:0x1b1b1b}
+};
+const BACKCOL=0xd9cdb4;
+const DEF={name:'Mobile 1',w:900,h:1800,d:500,t:18,pl:80,shelves:3,doors:2,drawers:0,dh:200,
+  mc:'bianco',mf:'rovere',joint:'Confirmat',hinge:'Blum Clip Top',slide:'Blum Tandem'};
+const NUM=[
+ ['Dimensioni (mm)',[['w','Larghezza',300,3000],['h','Altezza',300,2800],['d','Profondità',200,900],['pl','Zoccolo',0,200]]],
+ ['Componenti',[['shelves','Ripiani',0,12],['doors','Ante',0,6],['drawers','Cassetti',0,8],['dh','Altezza cassetto',100,400]]]
+];
+const SEL=[
+ ['Spessore pannello (mm)','t',[16,18,19,25].map(v=>[v,v+' mm'])],
+ ['Materiale corpo','mc',Object.entries(MATS).map(([k,v])=>[k,v.n])],
+ ['Materiale fronti','mf',Object.entries(MATS).map(([k,v])=>[k,v.n])],
+ ['Giunzione','joint',['Confirmat','Clamex P','Cabineo','Spinotto + colla'].map(v=>[v,v])],
+ ['Cerniere','hinge',['Blum Clip Top','Hettich Sensys','Standard 35 mm'].map(v=>[v,v])],
+ ['Guide cassetto','slide',['Blum Tandem','Hettich Quadro','Guida standard'].map(v=>[v,v])]
+];
+const KEY='cabstudio.v1';
+let P=Object.assign({},DEF);
+try{const c=JSON.parse(localStorage.getItem(KEY+'.cur')||'null');if(c)P=Object.assign({},DEF,c)}catch(e){}
+
+function clamp(v,a,b){v=+v;if(!isFinite(v))v=a;return Math.min(b,Math.max(a,v))}
+function sanitize(){
+  NUM.forEach(([,f])=>f.forEach(([k,,a,b])=>{P[k]=Math.round(clamp(P[k],a,b))}));
+  P.t=+P.t;
+}
+const f1=n=>(Math.round(n*10)/10).toString().replace('.',',');
+
+/* ---------- modello ---------- */
+function build(p){
+  const w=p.w,h=p.h,d=p.d,t=p.t,pl=p.pl,b=8,g=3,ft=18,dt=12;
+  const hc=h-pl,parts=[],hw=[];
+  const add=o=>{o.q=1;parts.push(o);return o};
+  const S=(n,m,tt,L,W,box,e,grp,ex)=>add(Object.assign({n,m,t:tt,L,W,box,e:e||0,grp:grp||null},ex||{}));
+  S('Fianco','c',t,hc,d,[0,pl,0,t,hc,d],hc);
+  S('Fianco','c',t,hc,d,[w-t,pl,0,t,hc,d],hc);
+  S('Fondo','c',t,w-2*t,d-b,[t,pl,b,w-2*t,t,d-b],w-2*t);
+  S('Top','c',t,w-2*t,d-b,[t,h-t,b,w-2*t,t,d-b],w-2*t);
+  S('Schiena','b',b,hc-2*t,w-2*t,[t,pl+t,0,w-2*t,hc-2*t,b],0);
+  if(pl>0)S('Zoccolo','c',t,w-2*t,pl,[t,0,30,w-2*t,pl,t],0);
+  const FH=hc-4,nd=p.drawers,nD=p.doors;
+  const dhE=nd>0?(nD>0?Math.min(p.dh,(FH-150)/nd):FH/nd):0;
+  const both=nd>0&&nD>0;
+  const drawerTop=pl+2+(nD>0?nd*dhE:0);
+  let ib=pl+t;
+  if(both){S('Ripiano fisso','c',t,w-2*t-2,d-b-20,[t+1,drawerTop,b,w-2*t-2,t,d-b-20],w-2*t-2);ib=drawerTop+t}
+  const ns=(nd>0&&nD===0)?0:p.shelves;
+  const space=(h-t)-ib;
+  for(let k=0;k<ns;k++){
+    const y=ib+(k+1)*(space-ns*t)/(ns+1)+k*t;
+    S('Ripiano','c',t,w-2*t-2,d-b-20,[t+1,y,b,w-2*t-2,t,d-b-20],w-2*t-2);
+  }
+  let hingesTot=0;
+  if(nD>0){
+    const dY0=nd>0?drawerTop:pl+2,dH=h-2-dY0,Wd=(w-4-(nD-1)*g)/nD;
+    const hp=dH<=900?2:dH<=1600?3:dH<=2200?4:5;
+    for(let i=0;i<nD;i++){
+      const left=i<nD/2;
+      S('Anta','f',ft,dH,Wd,[2+i*(Wd+g),dY0,d,Wd,dH,ft],2*(Wd+dH),'door'+i,{kind:'door',left});
+      hingesTot+=hp;
+    }
+    hw.push(['Cerniere '+p.hinge,hingesTot,'pz'],['Piastrine cerniera',hingesTot,'pz']);
+  }
+  if(nd>0){
+    for(let i=0;i<nd;i++){
+      let fh,y;
+      if(nD>0){fh=dhE-g;y=pl+2+i*dhE}else{fh=(FH-(nd-1)*g)/nd;y=pl+2+i*(fh+g)}
+      const gid='dr'+i;
+      S('Fronte cassetto','f',ft,w-4,fh,[2,y,d,w-4,fh,ft],2*((w-4)+fh),gid,{kind:'drawer'});
+      const wb=w-2*t-26,L=Math.max(150,Math.floor((d-b-20)/50)*50),hb=Math.max(60,fh-50);
+      const x0=t+13,y0=y+20,z0=d-L;
+      S('Cassetto fianco','c',dt,L,hb,[x0,y0,z0,dt,hb,L],0,gid,{drawerL:L});
+      S('Cassetto fianco','c',dt,L,hb,[x0+wb-dt,y0,z0,dt,hb,L],0,gid);
+      S('Cassetto frontale/retro','c',dt,wb-2*dt,hb,[x0+dt,y0,z0,wb-2*dt,hb,dt],0,gid);
+      S('Cassetto frontale/retro','c',dt,wb-2*dt,hb,[x0+dt,y0,z0+L-dt,wb-2*dt,hb,dt],0,gid);
+      S('Cassetto fondo','b',4,wb,L,[x0,y0+6,z0,wb,4,L],0,gid);
+    }
+    hw.push(['Guide cassetto '+p.slide+' (coppia)',nd,'pz']);
+  }
+  const hand=nD+nd;
+  if(hand>0)hw.push(['Maniglie',hand,'pz']);
+  const joints=4+(both?2:0);
+  hw.push([p.joint+' (giunzioni corpo)',joints*(Math.ceil(d/200)+1),'pz']);
+  if(ns>0)hw.push(['Reggiripiano',ns*4,'pz']);
+  hw.push(['Chiodi/viti schiena',Math.ceil(2*((w-2*t)+(hc-2*t))/150),'pz']);
+  if(pl>0)hw.push(['Piedini regolabili',4+(w>800?2:0)+(w>1500?2:0),'pz']);
+  return{parts,hw};
+}
+function matLabel(m,t){return m==='c'?MATS[P.mc].n:m==='f'?MATS[P.mf].n:'Fibra '+t+' mm'}
+function aggregate(parts){
+  const map=new Map();
+  parts.forEach(x=>{
+    const key=[x.n,x.m,x.t,Math.round(x.L),Math.round(x.W)].join('|');
+    const r=map.get(key);
+    if(r){r.q++;r.e+=x.e}else map.set(key,{n:x.n,m:x.m,t:x.t,L:Math.round(x.L),W:Math.round(x.W),q:1,e:x.e});
+  });
+  return[...map.values()];
+}
+
+/* ---------- pannello comandi ---------- */
+function buildSide(){
+  const s=$('#side');let html='';
+  html+=`<section class="box"><h2>Progetto</h2>
+   <div class="sel"><input type="text" id="pname" value=""></div>
+   <div class="btns"><button id="bSave" class="pri">Salva</button><button id="bNew">Nuovo</button><button id="bDel">Elimina</button></div>
+   <div class="sel" style="margin-top:8px"><select id="plist"></select></div></section>`;
+  NUM.forEach(([title,fs])=>{
+    html+=`<section class="box"><h2>${title}</h2>`;
+    fs.forEach(([k,l,a,b])=>{
+      html+=`<div class="row"><label>${l}</label><input type="range" data-k="${k}" min="${a}" max="${b}"><input type="number" data-k="${k}" min="${a}" max="${b}"></div>`;
+    });
+    html+='</section>';
+  });
+  html+='<section class="box"><h2>Materiali e ferramenta</h2>';
+  SEL.forEach(([l,k,opts])=>{
+    html+=`<div class="sel"><label>${l}</label><select data-s="${k}">${opts.map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></div>`;
+  });
+  html+='</section>';
+  s.innerHTML=html;
+  s.querySelectorAll('[data-k]').forEach(el=>el.addEventListener('input',()=>{
+    P[el.dataset.k]=el.value;update(el)}));
+  s.querySelectorAll('[data-s]').forEach(el=>el.addEventListener('change',()=>{
+    P[el.dataset.s]=el.value;update(el)}));
+  $('#pname').addEventListener('input',e=>{P.name=e.target.value;persist()});
+  $('#bSave').onclick=saveProj;$('#bNew').onclick=()=>{P=Object.assign({},DEF);refreshUI();refreshAll()};
+  $('#bDel').onclick=delProj;
+  $('#plist').onchange=e=>{const v=e.target.value;if(!v)return;const db=readDB();if(db[v]){P=Object.assign({},DEF,db[v]);refreshUI();refreshAll()}};
+}
+function refreshUI(){
+  $('#pname').value=P.name;
+  document.querySelectorAll('#side [data-k]').forEach(el=>{el.value=P[el.dataset.k]});
+  document.querySelectorAll('#side [data-s]').forEach(el=>{el.value=P[el.dataset.s]});
+  listProj();
+}
+function update(src){
+  sanitize();
+  document.querySelectorAll('#side [data-k]').forEach(el=>{if(el!==src||el.type==='range')el.value=P[el.dataset.k]});
+  refreshAll();persist();
+}
+function readDB(){try{return JSON.parse(localStorage.getItem(KEY+'.db')||'{}')}catch(e){return{}}}
+function writeDB(db){try{localStorage.setItem(KEY+'.db',JSON.stringify(db));return true}catch(e){return false}}
+function persist(){try{localStorage.setItem(KEY+'.cur',JSON.stringify(P))}catch(e){}}
+function listProj(){
+  const db=readDB(),sel=$('#plist');
+  sel.innerHTML='<option value="">Progetti salvati…</option>'+Object.keys(db).map(k=>`<option>${k.replace(/</g,'&lt;')}</option>`).join('');
+}
+function saveProj(){const db=readDB();db[P.name||'Senza nome']=Object.assign({},P);if(!writeDB(db))alert0('Salvataggio non disponibile in questo browser.');listProj()}
+function delProj(){const db=readDB();delete db[P.name];writeDB(db);listProj()}
+function alert0(m){$('#info').textContent=m}
+
+/* ---------- tabelle ---------- */
+function renderTables(model){
+  const rows=aggregate(model.parts).sort((a,b)=>(a.m>b.m)-(a.m<b.m)||b.t-a.t||a.n.localeCompare(b.n));
+  let area={},edge=0,pieces=0;
+  rows.forEach(r=>{
+    const k=matLabel(r.m,r.t)+' '+r.t+' mm';
+    area[k]=(area[k]||0)+r.q*r.L*r.W/1e6;edge+=r.e;pieces+=r.q;
+  });
+  let h=`<div class="sum"><div><b>${pieces}</b>pezzi</div><div><b>${f1(Object.values(area).reduce((a,b)=>a+b,0))} m²</b>pannelli</div><div><b>${f1(edge/1000)} m</b>bordo</div></div>`;
+  h+='<table><tr><th>#</th><th>Pezzo</th><th class="n">Q.tà</th><th class="n">Lungh. mm</th><th class="n">Largh. mm</th><th class="n">Sp. mm</th><th>Materiale</th><th class="n">Bordo m</th></tr>';
+  rows.forEach((r,i)=>{h+=`<tr><td>${i+1}</td><td>${r.n}</td><td class="n">${r.q}</td><td class="n">${r.L}</td><td class="n">${r.W}</td><td class="n">${r.t}</td><td>${matLabel(r.m,r.t)}</td><td class="n">${f1(r.e/1000)}</td></tr>`});
+  h+='</table><div class="btns" style="margin-top:10px"><button id="bCsv">Copia come CSV</button></div><div class="note" id="csvMsg">Lunghezza nel senso della venatura. Bordo: lati a vista dei pezzi.</div>';
+  $('#cutBox').innerHTML=h;
+  $('#bCsv').onclick=()=>{
+    const csv=['Pezzo;Qta;Lunghezza;Larghezza;Spessore;Materiale;Bordo_m'].concat(rows.map(r=>[r.n,r.q,r.L,r.W,r.t,matLabel(r.m,r.t),f1(r.e/1000)].join(';'))).join('\n');
+    const done=()=>{$('#csvMsg').textContent='CSV copiato negli appunti.'};
+    try{navigator.clipboard.writeText(csv).then(done,()=>fallback(csv))}catch(e){fallback(csv)}
+  };
+  let m='<h3>Ferramenta</h3><table><tr><th>Articolo</th><th class="n">Q.tà</th></tr>';
+  model.hw.forEach(x=>{m+=`<tr><td>${x[0]}</td><td class="n">${x[1]} ${x[2]}</td></tr>`});
+  m+='</table><h3>Pannelli (con 15% di sfrido)</h3><table><tr><th>Materiale</th><th class="n">m² netti</th><th class="n">m² con sfrido</th></tr>';
+  Object.entries(area).forEach(([k,v])=>{m+=`<tr><td>${k}</td><td class="n">${f1(v)}</td><td class="n">${f1(v*1.15)}</td></tr>`});
+  m+=`</table><div class="note">Bordo totale: ${f1(edge/1000)} m.</div>`;
+  $('#hwBox').innerHTML=m;
+}
+function fallback(csv){
+  const ta=document.createElement('textarea');ta.value=csv;ta.style.cssText='width:100%;height:120px;margin-top:8px';
+  $('#cutBox').appendChild(ta);ta.select();$('#csvMsg').textContent='Seleziona e copia il testo qui sotto.';
+}
+
+/* ---------- 3D ---------- */
+const SC=0.001;
+let renderer,scene,camera,root,nodes=[],cam={th:0.6,ph:1.15,r:3,tx:0,ty:0,tz:0},openD=0,openDr=0,wantD=false,wantDr=false,expl=0;
+function init3D(){
+  if(typeof THREE==='undefined'){$('#info').textContent='Libreria 3D non caricata (serve internet la prima volta).';return}
+  const cv=$('#cv');
+  renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+  renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+  scene=new THREE.Scene();scene.background=new THREE.Color(0xeef0f3);
+  camera=new THREE.PerspectiveCamera(35,1,0.05,60);
+  scene.add(new THREE.HemisphereLight(0xffffff,0x9aa0a8,0.85));
+  const dl=new THREE.DirectionalLight(0xffffff,0.6);dl.position.set(2,4,3);scene.add(dl);
+  const grid=new THREE.GridHelper(6,60,0xc5cad2,0xd9dde3);scene.add(grid);
+  root=new THREE.Group();scene.add(root);
+  const ptrs=new Map();let pd=0;
+  cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);pd=0});
+  cv.addEventListener('pointerup',e=>{ptrs.delete(e.pointerId)});
+  cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId)});
+  cv.addEventListener('pointermove',e=>{
+    if(!ptrs.has(e.pointerId))return;
+    const o=ptrs.get(e.pointerId);
+    if(ptrs.size===1){
+      cam.th-=(e.clientX-o[0])*0.008;cam.ph=Math.min(1.55,Math.max(0.05,cam.ph-(e.clientY-o[1])*0.008));
+      ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+    }else if(ptrs.size===2){
+      const other=[...ptrs.entries()].find(([id])=>id!==e.pointerId)[1];
+      const d0=Math.hypot(o[0]-other[0],o[1]-other[1]);
+      ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+      const d1=Math.hypot(e.clientX-other[0],e.clientY-other[1]);
+      if(d1>0)cam.r=Math.min(20,Math.max(0.5,cam.r*d0/d1));
+    }
+  });
+  cv.addEventListener('wheel',e=>{e.preventDefault();cam.r=Math.min(20,Math.max(0.5,cam.r*(e.deltaY>0?1.1:0.9)))},{passive:false});
+  new ResizeObserver(resize).observe($('#p3d'));
+  resize();
+  requestAnimationFrame(loop);
+}
+function resize(){
+  if(!renderer)return;
+  const el=$('#p3d'),w=el.clientWidth,h=el.clientHeight;
+  if(w<2||h<2)return;
+  renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+}
+function rebuild3D(model){
+  if(!root)return;
+  while(root.children.length){
+    const c=root.children[0];root.remove(c);
+    c.traverse(o=>{if(o.geometry)o.geometry.dispose()});
+  }
+  nodes=[];const gm={};
+  const cc=new THREE.Vector3(P.w/2,P.h/2,P.d/2);
+  const mats={c:new THREE.MeshStandardMaterial({color:MATS[P.mc].c,roughness:.75}),f:new THREE.MeshStandardMaterial({color:MATS[P.mf].c,roughness:.6}),b:new THREE.MeshStandardMaterial({color:BACKCOL,roughness:.9})};
+  const lineMat=new THREE.LineBasicMaterial({color:0x3b3f46,transparent:true,opacity:.55});
+  model.parts.forEach(pt=>{
+    const[x,y,z,sx,sy,sz]=pt.box;
+    const center=new THREE.Vector3(x+sx/2,y+sy/2,z+sz/2);
+    let node;
+    if(pt.grp&&gm[pt.grp])node=gm[pt.grp];
+    else{
+      const g=new THREE.Group();
+      let base=center.clone();
+      if(pt.kind==='door')base=new THREE.Vector3(pt.left?x:x+sx,0,P.d);
+      else if(pt.kind==='drawer')base=new THREE.Vector3(0,0,0);
+      node={g,base,kind:pt.kind||'static',left:pt.left,off:center.clone().sub(cc).multiplyScalar(0.8),front:pt.m==='f',L:0,a:0};
+      if(pt.grp)gm[pt.grp]=node;
+      nodes.push(node);root.add(g);
+    }
+    if(pt.drawerL)node.L=pt.drawerL;
+    const geo=new THREE.BoxGeometry(sx*SC,sy*SC,sz*SC);
+    const mesh=new THREE.Mesh(geo,mats[pt.m]);
+    mesh.position.copy(center.clone().sub(node.base).multiplyScalar(SC));
+    mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo),lineMat));
+    node.g.add(mesh);
+  });
+  const dx=P.w*SC,dy=P.h*SC,dz=P.d*SC;
+  cam.tx=dx/2;cam.ty=dy/2;cam.tz=dz/2;
+  if(!rebuild3D.done){cam.r=Math.max(dx,dy,dz)*2.6;rebuild3D.done=true}
+  $('#info').textContent=`${P.w} × ${P.h} × ${P.d} mm`;
+}
+function placeNodes(){
+  const cc=new THREE.Vector3(P.w/2,P.h/2,P.d/2);
+  nodes.forEach(n=>{
+    const e=expl;
+    const off=n.off.clone().multiplyScalar(e);
+    if(n.front)off.z+=250*e;
+    n.g.position.copy(n.base.clone().add(off).multiplyScalar(SC));
+    if(n.kind==='door'){const a=openD*Math.PI*0.55;n.g.rotation.y=n.left?-a:a}
+    if(n.kind==='drawer'){n.g.position.z+=openDr*n.L*0.7*SC}
+  });
+}
+function setView(v){
+  const m={'3d':[0.6,1.15],f:[0,1.5],l:[Math.PI/2,1.5],a:[0,0.05]}[v];
+  cam.th=m[0];cam.ph=m[1];
+}
+function loop(){
+  openD+=((wantD?1:0)-openD)*0.15;openDr+=((wantDr?1:0)-openDr)*0.15;
+  placeNodes();
+  const sp=Math.sin(cam.ph);
+  camera.position.set(cam.tx+cam.r*sp*Math.sin(cam.th),cam.ty+cam.r*Math.cos(cam.ph),cam.tz+cam.r*sp*Math.cos(cam.th));
+  camera.lookAt(cam.tx,cam.ty,cam.tz);
+  renderer.render(scene,camera);
+  requestAnimationFrame(loop);
+}
+
+/* ---------- avvio ---------- */
+function refreshAll(){
+  sanitize();
+  const model=build(P);
+  renderTables(model);rebuild3D(model);
+}
+function start(){
+  buildSide();sanitize();refreshUI();
+  document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+    document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+    document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id===b.dataset.t));
+    resize();
+  });
+  document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>setView(b.dataset.v));
+  $('#bDoors').onclick=e=>{wantD=!wantD;e.target.classList.toggle('on',wantD)};
+  $('#bDr').onclick=e=>{wantDr=!wantDr;e.target.classList.toggle('on',wantDr)};
+  $('#expl').oninput=e=>{expl=e.target.value/100};
+  init3D();refreshAll();
+  try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+}
+start();
+</script>
+</body>
+</html>
