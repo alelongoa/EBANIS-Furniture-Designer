@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cabinet Studio – Fase 3</title>
+<title>Cabinet Studio – Fase 4</title>
 <meta name="claude:search" content="Progettista di mobili parametrici con preventivo, listino, tempi e stampa. Progettista di mobili parametrici a corpo: imposti dimensioni, spessore, ripiani, ante e cassetti e vedi il mobile in 3D da ruotare, con ante e cassetti apribili e vista esplosa. Genera la distinta di taglio, la lista della ferramenta e dei materiali. Simile a un software CAD per falegnami come SmartCabinet o KorpusCraft.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0f766e">
@@ -53,6 +53,7 @@ h3{margin:18px 0 8px;font-size:14px}h3:first-child{margin-top:0}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px}.card h3{margin-top:0}
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}.pgrid label{font-size:12px;color:var(--mut)}.pgrid input{width:100%;padding:5px 8px;border:1px solid var(--line);border-radius:6px;font:inherit}
 .lblgrid{display:grid;grid-template-columns:repeat(auto-fill,70mm);gap:3mm}.lbl{border:1px solid #333;width:70mm;height:38mm;padding:2mm;font-size:9px;overflow:hidden;line-height:1.35}
+.chip{display:inline-block;padding:1px 5px;border-radius:4px;font-size:11px;margin:1px;color:#222;white-space:nowrap}.late{color:#b91c1c;font-weight:600}.ok{color:#15803d}
 .pv{display:none;position:fixed;inset:0;background:#cfd3da;overflow:auto;z-index:50}.pvbar{position:sticky;top:0;background:#fff;padding:8px 12px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
 .paper{background:#fff;max-width:800px;margin:16px auto;padding:36px;min-height:600px;box-shadow:0 2px 10px rgba(0,0,0,.2)}.paper h1{font-size:22px;margin-top:0}.paper small{color:#555}
 @media print{.lbl{break-inside:avoid}.nop{display:none}body>*:not(#pv){display:none!important}.pvbar{display:none}.pv{position:static;background:#fff;overflow:visible}.paper{box-shadow:none;margin:0;max-width:none}}
@@ -60,7 +61,7 @@ h3{margin:18px 0 8px;font-size:14px}h3:first-child{margin-top:0}
 </style>
 </head>
 <body>
-<header><h1>Cabinet Studio</h1><span class="tag">Fase 3 · progettazione, preventivi, produzione</span></header>
+<header><h1>Cabinet Studio</h1><span class="tag">Fase 4 · progettazione, preventivi, produzione, pianificazione</span></header>
 <main>
 <aside id="side"></aside>
 <div class="content">
@@ -70,6 +71,7 @@ h3{margin:18px 0 8px;font-size:14px}h3:first-child{margin-top:0}
     <button data-t="phw">Ferramenta e materiali</button>
     <button data-t="pq">Preventivo</button>
     <button data-t="pprod">Produzione</button>
+    <button data-t="ppl">Pianificazione</button>
   </div>
   <div class="pane on" id="p3d">
     <canvas id="cv"></canvas>
@@ -85,6 +87,7 @@ h3{margin:18px 0 8px;font-size:14px}h3:first-child{margin-top:0}
   <div class="pane" id="phw"><div class="scroll" id="hwBox"></div></div>
   <div class="pane" id="pq"><div class="scroll" id="qBox"></div></div>
   <div class="pane" id="pprod"><div class="scroll" id="prodBox"></div></div>
+  <div class="pane" id="ppl"><div class="scroll" id="plBox"></div></div>
 </div>
 </main>
 <div id="pv" class="pv"><div class="pvbar"><button id="pvPrint" class="pri">Stampa</button><button id="pvClose">Chiudi</button><span class="note">Se «Stampa» non risponde in questa pagina, usa il menu del browser o l'app installata.</span></div><div class="paper" id="paper"></div></div>
@@ -799,6 +802,172 @@ function openLabels(){
   $('#pv').style.display='block';
 }
 
+/* ---------- fase 4: pianificazione ---------- */
+const PHK=['taglio','bordatura','foratura','montaggio'];
+const PHN={taglio:'Taglio',bordatura:'Bordatura',foratura:'Foratura',montaggio:'Montaggio'};
+const HWN={hinge:'Cerniere',plate:'Piastrine cerniera',slide:'Guide cassetto (coppia)',handle:'Maniglie',joint:'Giunzioni',pin:'Reggiripiano',screw:'Chiodi/viti schiena',foot:'Piedini regolabili'};
+const STAT=['Da fare','In produzione','Finito','Consegnato'];
+const PLK=KEY+'.plan';
+let PL=Object.assign({ops:[],jobs:[],stock:{}},jget(PLK,{}));
+const savePL=()=>jset(PLK,PL);
+const uid=()=>Math.random().toString(36).slice(2,8);
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const dmy=d=>String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');
+function keyLabel(k){
+  if(k.startsWith('hw:'))return HWN[k.slice(3)]||k;
+  const[mk,t]=k.slice(4).split('|');return matName(mk,t)+' (fogli '+PR.sheetL+'×'+PR.sheetW+')';
+}
+function catalog(){
+  const c=Object.keys(HWN).map(k=>'hw:'+k);
+  Object.keys(MATS).forEach(m=>[12,16,18,19,25].forEach(t=>c.push('pan:'+m+'|'+t)));
+  [4,8].forEach(t=>c.push('pan:fibra|'+t));
+  return c;
+}
+function jobNeeds(){
+  const need={};
+  nestAll(collectItems('quote')).forEach(g=>{need['pan:'+g.key]=(need['pan:'+g.key]||0)+g.sheets.length});
+  QT.lines.forEach(l=>build(l.p).hw.forEach(x=>{need['hw:'+x[3]]=(need['hw:'+x[3]]||0)+x[1]*l.qty}));
+  return need;
+}
+function workdays(n){
+  const out=[],d=new Date();d.setHours(0,0,0,0);
+  while(out.length<n){const w=d.getDay();if(w!==0&&w!==6)out.push(new Date(d));d.setDate(d.getDate()+1)}
+  return out;
+}
+function schedule(){
+  const days=workdays(120),ops=PL.ops.filter(o=>o.h>0),used=ops.map(()=>new Array(days.length).fill(0)),out=[];
+  PL.jobs.filter(j=>j.stato!=='Consegnato'&&j.stato!=='Finito').slice().sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')).forEach(j=>{
+    let startDay=0;
+    PHK.forEach(ph=>{
+      const H=j.hrs[ph]||0;
+      if(j.done[ph]||H<=0)return;
+      let best=null;
+      ops.forEach((o,oi)=>{
+        if(!o.skills[ph])return;
+        let rem=H,d=startDay;const alloc=[];
+        while(rem>1e-6&&d<days.length){const free=o.h-used[oi][d];if(free>1e-6){const u=Math.min(free,rem);alloc.push([d,u]);rem-=u}d++}
+        if(rem>1e-6)return;
+        const end=alloc[alloc.length-1][0];
+        if(!best||end<best.end)best={o,oi,alloc,end,start:alloc[0][0]};
+      });
+      if(!best){out.push({j,ph,H,op:null});return}
+      best.alloc.forEach(([d,u])=>{used[best.oi][d]+=u});
+      out.push({j,ph,H,op:best.o,start:best.start,end:best.end,alloc:best.alloc});
+      startDay=best.end+1;
+    });
+  });
+  return{days,ops,out};
+}
+function buildPlanUI(){
+  $('#plBox').innerHTML=`<div class="card"><h3>Commesse</h3><div id="plJobs"></div>
+    <div class="btns" style="margin-top:10px"><button id="plCreate" class="pri">Crea commessa dal preventivo corrente</button></div><div class="note" id="plMsg"></div></div>
+  <div class="card"><h3>Piano di lavoro</h3><div id="plSched"></div></div>
+  <div class="card"><h3>Operatori</h3><div id="plOps"></div><div class="btns" style="margin-top:10px"><button id="plAddOp">Aggiungi operatore</button></div></div>
+  <div class="card"><h3>Magazzino e fabbisogno</h3><div id="plStock"></div>
+    <div class="btns" style="margin-top:10px"><select id="stSel" style="width:auto"></select><button id="stAdd">Aggiungi articolo</button><button id="stOrder" class="pri">Ordine fornitore (testo)</button></div>
+    <textarea id="stOut" readonly rows="6" style="display:none;width:100%;margin-top:8px;font:12px/1.3 monospace;border:1px solid var(--line);border-radius:6px;padding:6px"></textarea></div>`;
+  $('#plCreate').onclick=()=>{
+    if(!QT.lines.length){$('#plMsg').textContent='Aggiungi almeno un mobile al preventivo.';return}
+    if(PL.jobs.some(j=>j.num===QT.num)){$('#plMsg').textContent='Esiste già una commessa '+QT.num+'.';return}
+    const T=totals();
+    PL.jobs.push({id:uid(),num:QT.num,client:QT.client.name||'',names:QT.lines.map(l=>l.name+' ×'+l.qty).join(', '),due:'',stato:'Da fare',
+      hrs:Object.assign({},T.hrs),done:{taglio:false,bordatura:false,foratura:false,montaggio:false},need:jobNeeds(),taken:false});
+    $('#plMsg').textContent='Commessa '+QT.num+' creata.';savePL();renderPlan();
+  };
+  $('#plAddOp').onclick=()=>{PL.ops.push({id:uid(),name:'Operatore '+(PL.ops.length+1),h:8,skills:{taglio:true,bordatura:true,foratura:true,montaggio:true}});savePL();renderPlan()};
+  $('#stAdd').onclick=()=>{const k=$('#stSel').value;if(k&&!PL.stock[k]){PL.stock[k]={q:0,min:0};savePL();renderPlan()}};
+  $('#stOrder').onclick=()=>{
+    const rows=stockRows().filter(r=>r.ord>0);
+    const t=rows.length?'ORDINE FORNITORE – '+today()+'\n'+rows.map(r=>`- ${keyLabel(r.k)}: ${r.ord}`).join('\n'):'Nessun articolo da ordinare.';
+    $('#stOut').style.display='block';$('#stOut').value=t;$('#stOut').select();
+  };
+  renderPlan();
+}
+function stockRows(){
+  const imp={};
+  PL.jobs.filter(j=>!j.taken&&j.stato!=='Consegnato').forEach(j=>{for(const k in j.need)imp[k]=(imp[k]||0)+j.need[k]});
+  const keys=[...new Set([...Object.keys(PL.stock),...Object.keys(imp)])];
+  return keys.map(k=>{const s=PL.stock[k]||{q:0,min:0},i=imp[k]||0;return{k,q:s.q,min:s.min,imp:i,ord:Math.max(0,Math.ceil(i+s.min-s.q))}})
+    .sort((a,b)=>a.k.localeCompare(b.k));
+}
+function renderPlan(){
+  if(!$('#plJobs'))return;
+  // commesse
+  let h='<table><tr><th>Commessa</th><th>Consegna</th><th>Stato</th><th>Avanzamento</th><th>Magazzino</th><th></th></tr>';
+  PL.jobs.forEach(j=>{
+    const dn=PHK.filter(p=>j.done[p]).length;
+    h+=`<tr><td><b>${esc(j.num)}</b> ${esc(j.client)}<br><span class="note">${esc(j.names)}</span></td>
+     <td><input type="date" value="${j.due}" data-jd="${j.id}"></td>
+     <td><select data-js="${j.id}">${STAT.map(s=>`<option${s===j.stato?' selected':''}>${s}</option>`).join('')}</select></td>
+     <td>${PHK.map(p=>`<label style="margin-right:6px"><input type="checkbox" data-jp="${j.id}|${p}"${j.done[p]?' checked':''}> ${PHN[p]} <span class="note">${f1(j.hrs[p]||0)} h</span></label>`).join('<br>')}<div class="note">${dn}/4 fasi</div></td>
+     <td><button data-jt="${j.id}">${j.taken?'Ripristina giacenze':'Preleva dal magazzino'}</button></td>
+     <td><button data-jx="${j.id}">Elimina</button></td></tr>`;
+  });
+  if(!PL.jobs.length)h+='<tr><td colspan="6" class="note">Nessuna commessa. Crea il preventivo e poi la commessa.</td></tr>';
+  $('#plJobs').innerHTML=h+'</table>';
+  const J=id=>PL.jobs.find(j=>j.id===id);
+  document.querySelectorAll('[data-jd]').forEach(el=>el.onchange=()=>{J(el.dataset.jd).due=el.value;savePL();renderPlan()});
+  document.querySelectorAll('[data-js]').forEach(el=>el.onchange=()=>{J(el.dataset.js).stato=el.value;savePL();renderPlan()});
+  document.querySelectorAll('[data-jp]').forEach(el=>el.onchange=()=>{
+    const[id,p]=el.dataset.jp.split('|'),j=J(id);j.done[p]=el.checked;
+    if(PHK.every(x=>j.done[x])&&j.stato!=='Consegnato')j.stato='Finito';
+    else if(j.stato==='Da fare'&&el.checked)j.stato='In produzione';
+    savePL();renderPlan();
+  });
+  document.querySelectorAll('[data-jt]').forEach(el=>el.onclick=()=>{
+    const j=J(el.dataset.jt),sg=j.taken?1:-1;
+    for(const k in j.need){PL.stock[k]=PL.stock[k]||{q:0,min:0};PL.stock[k].q+=sg*j.need[k]}
+    j.taken=!j.taken;savePL();renderPlan();
+  });
+  document.querySelectorAll('[data-jx]').forEach(el=>el.onclick=()=>{PL.jobs=PL.jobs.filter(j=>j.id!==el.dataset.jx);savePL();renderPlan()});
+  // operatori
+  let o='<table><tr><th>Nome</th><th class="n">Ore/giorno</th><th>Fasi abilitate</th><th></th></tr>';
+  PL.ops.forEach(p=>{o+=`<tr><td><input type="text" value="${esc(p.name)}" data-on="${p.id}"></td><td class="n"><input type="number" min="0" max="24" step="0.5" value="${p.h}" data-oh="${p.id}" style="width:70px"></td>
+    <td>${PHK.map(k=>`<label style="margin-right:8px"><input type="checkbox" data-ok="${p.id}|${k}"${p.skills[k]?' checked':''}> ${PHN[k]}</label>`).join('')}</td><td><button data-ox="${p.id}">Rimuovi</button></td></tr>`});
+  if(!PL.ops.length)o+='<tr><td colspan="4" class="note">Aggiungi almeno un operatore per ottenere il piano di lavoro.</td></tr>';
+  $('#plOps').innerHTML=o+'</table>';
+  const O=id=>PL.ops.find(p=>p.id===id);
+  document.querySelectorAll('[data-on]').forEach(el=>el.onchange=()=>{O(el.dataset.on).name=el.value;savePL();renderPlan()});
+  document.querySelectorAll('[data-oh]').forEach(el=>el.onchange=()=>{O(el.dataset.oh).h=Math.max(0,+el.value||0);savePL();renderPlan()});
+  document.querySelectorAll('[data-ok]').forEach(el=>el.onchange=()=>{const[id,k]=el.dataset.ok.split('|');O(id).skills[k]=el.checked;savePL();renderPlan()});
+  document.querySelectorAll('[data-ox]').forEach(el=>el.onclick=()=>{PL.ops=PL.ops.filter(p=>p.id!==el.dataset.ox);savePL();renderPlan()});
+  // piano
+  const S=schedule();let s='';
+  if(!S.out.length)s='<div class="note">Nessuna fase da pianificare (servono commesse aperte e almeno un operatore).</div>';
+  else{
+    const N=15;
+    s='<div style="overflow:auto"><table><tr><th>Operatore</th>'+S.days.slice(0,N).map(d=>`<th>${dmy(d)}</th>`).join('')+'</tr>';
+    S.ops.forEach(p=>{
+      s+=`<tr><td><b>${esc(p.name)}</b></td>`;
+      for(let d=0;d<N;d++){
+        const ch=S.out.filter(x=>x.op===p&&x.alloc.some(a=>a[0]===d)).map(x=>{const u=x.alloc.find(a=>a[0]===d)[1];return `<span class="chip" style="background:hsl(${hue(x.j.num)},60%,82%)" title="${esc(x.j.num)} ${PHN[x.ph]} ${f1(u)} h">${esc(x.j.num.slice(-3))}·${PHN[x.ph][0]} ${f1(u)}</span>`}).join('');
+        s+=`<td>${ch}</td>`;
+      }
+      s+='</tr>';
+    });
+    s+='</table></div><table style="margin-top:10px"><tr><th>Commessa</th><th>Fase</th><th>Operatore</th><th>Inizio</th><th>Fine</th><th class="n">Ore</th><th>Esito</th></tr>';
+    S.out.forEach(x=>{
+      if(!x.op){s+=`<tr><td>${esc(x.j.num)}</td><td>${PHN[x.ph]}</td><td colspan="4">—</td><td class="late">nessun operatore abilitato o capacità insufficiente</td></tr>`;return}
+      const late=x.j.due&&ymd(S.days[x.end])>x.j.due;
+      s+=`<tr><td>${esc(x.j.num)}</td><td>${PHN[x.ph]}</td><td>${esc(x.op.name)}</td><td>${dmy(S.days[x.start])}</td><td>${dmy(S.days[x.end])}</td><td class="n">${f1(x.H)}</td><td class="${late?'late':'ok'}">${late?'oltre la consegna':'ok'}</td></tr>`;
+    });
+    s+='</table><div class="note">Solo giorni feriali. Ogni fase è assegnata a un solo operatore, e la fase successiva parte il giorno dopo. Le commesse sono ordinate per data di consegna.</div>';
+  }
+  $('#plSched').innerHTML=s;
+  // magazzino
+  let m='<table><tr><th>Articolo</th><th class="n">Giacenza</th><th class="n">Minimo</th><th class="n">Impegnato</th><th class="n">Da ordinare</th><th></th></tr>';
+  stockRows().forEach(r=>{
+    m+=`<tr><td>${esc(keyLabel(r.k))}</td><td class="n"><input type="number" value="${r.q}" data-sq="${r.k}" style="width:80px"></td><td class="n"><input type="number" min="0" value="${r.min}" data-sm="${r.k}" style="width:80px"></td><td class="n">${r.imp}</td><td class="n ${r.ord>0?'late':''}">${r.ord}</td><td><button data-sx="${r.k}">Rimuovi</button></td></tr>`;
+  });
+  if(!stockRows().length)m+='<tr><td colspan="6" class="note">Magazzino vuoto: aggiungi gli articoli o crea una commessa.</td></tr>';
+  $('#plStock').innerHTML=m+'</table><div class="note">Impegnato: fabbisogno delle commesse non ancora prelevate (fogli del nesting e ferramenta).</div>';
+  const st=k=>(PL.stock[k]=PL.stock[k]||{q:0,min:0});
+  document.querySelectorAll('[data-sq]').forEach(el=>el.onchange=()=>{st(el.dataset.sq).q=Math.round(+el.value||0);savePL();renderPlan()});
+  document.querySelectorAll('[data-sm]').forEach(el=>el.onchange=()=>{st(el.dataset.sm).min=Math.max(0,Math.round(+el.value||0));savePL();renderPlan()});
+  document.querySelectorAll('[data-sx]').forEach(el=>el.onclick=()=>{delete PL.stock[el.dataset.sx];savePL();renderPlan()});
+  $('#stSel').innerHTML=catalog().filter(k=>!PL.stock[k]).map(k=>`<option value="${k}">${esc(keyLabel(k))}</option>`).join('');
+}
+
 /* ---------- avvio ---------- */
 function refreshAll(){
   sanitize();
@@ -818,7 +987,7 @@ function start(){
   $('#bGhost').onclick=e=>{ghost=!ghost;showHw=ghost;e.target.classList.toggle('on',ghost);$('#bHw').classList.toggle('on',showHw);applyGhost()};
   $('#bHw').onclick=e=>{showHw=!showHw;e.target.classList.toggle('on',showHw);applyGhost()};
   $('#expl').oninput=e=>{expl=e.target.value/100};
-  init3D();refreshAll();buildQuoteUI();buildProdUI();
+  init3D();refreshAll();buildQuoteUI();buildProdUI();buildPlanUI();
   $('#pvClose').onclick=()=>{$('#pv').style.display='none'};
   $('#pvPrint').onclick=()=>{try{window.print()}catch(e){}};
   try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
