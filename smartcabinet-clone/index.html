@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cabinet Studio – Fase 4</title>
+<title>Cabinet Studio</title>
 <meta name="claude:search" content="Progettista di mobili parametrici con preventivo, listino, tempi e stampa. Progettista di mobili parametrici a corpo: imposti dimensioni, spessore, ripiani, ante e cassetti e vedi il mobile in 3D da ruotare, con ante e cassetti apribili e vista esplosa. Genera la distinta di taglio, la lista della ferramenta e dei materiali. Simile a un software CAD per falegnami come SmartCabinet o KorpusCraft.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0f766e">
@@ -61,7 +61,7 @@ h3{margin:18px 0 8px;font-size:14px}h3:first-child{margin-top:0}
 </style>
 </head>
 <body>
-<header><h1>Cabinet Studio</h1><span class="tag">Fase 4 · progettazione, preventivi, produzione, pianificazione</span></header>
+<header><h1>Cabinet Studio</h1><span class="tag">progettazione · preventivi · produzione · pianificazione · configurazione</span></header>
 <main>
 <aside id="side"></aside>
 <div class="content">
@@ -72,6 +72,7 @@ h3{margin:18px 0 8px;font-size:14px}h3:first-child{margin-top:0}
     <button data-t="pq">Preventivo</button>
     <button data-t="pprod">Produzione</button>
     <button data-t="ppl">Pianificazione</button>
+    <button data-t="pcf">Configurazione</button>
   </div>
   <div class="pane on" id="p3d">
     <canvas id="cv"></canvas>
@@ -88,6 +89,7 @@ h3{margin:18px 0 8px;font-size:14px}h3:first-child{margin-top:0}
   <div class="pane" id="pq"><div class="scroll" id="qBox"></div></div>
   <div class="pane" id="pprod"><div class="scroll" id="prodBox"></div></div>
   <div class="pane" id="ppl"><div class="scroll" id="plBox"></div></div>
+  <div class="pane" id="pcf"><div class="scroll" id="cfBox"></div></div>
 </div>
 </main>
 <div id="pv" class="pv"><div class="pvbar"><button id="pvPrint" class="pri">Stampa</button><button id="pvClose">Chiudi</button><span class="note">Se «Stampa» non risponde in questa pagina, usa il menu del browser o l'app installata.</span></div><div class="paper" id="paper"></div></div>
@@ -123,8 +125,38 @@ function clamp(v,a,b){v=+v;if(!isFinite(v))v=a;return Math.min(b,Math.max(a,v))}
 function sanitize(){
   NUM.forEach(([,f])=>f.forEach(([k,,a,b])=>{P[k]=Math.round(clamp(P[k],a,b))}));
   P.t=+P.t;
+  if(!CFG.joints.find(j=>j.name===P.joint))P.joint=CFG.joints[0].name;
 }
 const f1=n=>(Math.round(n*10)/10).toString().replace('.',',');
+
+/* ---------- configurazione: utensili, giunzioni, lavorazioni ---------- */
+const CFGK=KEY+'.cfg';
+const CFGDEF=()=>({
+  tools:[
+    {n:1,name:'Punta Ø5 verticale',d:5,type:'vert',feed:3},{n:2,name:'Punta Ø7 verticale',d:7,type:'vert',feed:3},
+    {n:3,name:'Punta Ø8 verticale',d:8,type:'vert',feed:3},{n:4,name:'Punta Ø10 verticale',d:10,type:'vert',feed:3},
+    {n:5,name:'Punta Ø15 verticale',d:15,type:'vert',feed:2},{n:6,name:'Fresa tazza Ø35',d:35,type:'fresa',feed:2},
+    {n:7,name:'Punta Ø5 orizzontale',d:5,type:'oriz',feed:3},{n:8,name:'Punta Ø8 orizzontale',d:8,type:'oriz',feed:3},
+    {n:9,name:'Punta Ø10 orizzontale',d:10,type:'oriz',feed:3},{n:10,name:'Fresa contorno Ø18',d:18,type:'fresa',feed:8}],
+  joints:[
+    {name:'Confirmat',price:0.45,side:{d:7,pr:0,face:'est',tool:2},end:{d:5,pr:50,face:'bordo',tool:7}},
+    {name:'Spinotto + colla',price:0.2,side:{d:8,pr:15,face:'int',tool:3},end:{d:8,pr:15,face:'bordo',tool:8}},
+    {name:'Clamex P',price:1.1,side:{d:10,pr:12,face:'int',tool:4},end:{d:10,pr:12,face:'bordo',tool:9}},
+    {name:'Cabineo',price:0.9,side:{d:15,pr:12,face:'est',tool:5},end:{d:8,pr:34,face:'bordo',tool:8}}],
+  ops:{cup:{d:35,pr:12,edge:22.5,tool:6},plate:{d:5,pr:12,dist:37,pitch:32,tool:1},pin:{d:5,pr:12,set:37,under:3,tool:1},
+    slide:{d:5,pr:12,first:37,pitch:128,count:3,tool:1},handle:{d:5,tool:1}}
+});
+let CFG=CFGDEF();
+try{
+  const s=JSON.parse(localStorage.getItem(CFGK)||'null');
+  if(s){
+    if(Array.isArray(s.tools)&&s.tools.length)CFG.tools=s.tools;
+    if(Array.isArray(s.joints)&&s.joints.length)CFG.joints=s.joints;
+    if(s.ops)for(const k in CFG.ops)Object.assign(CFG.ops[k],s.ops[k]||{});
+  }
+}catch(e){}
+const jointOf=p=>CFG.joints.find(j=>j.name===p.joint)||CFG.joints[0];
+const saveCFG=()=>{try{localStorage.setItem(CFGK,JSON.stringify(CFG))}catch(e){}};
 
 /* ---------- modello ---------- */
 function build(p){
@@ -184,13 +216,14 @@ function build(p){
   if(ns>0)hw.push(['Reggiripiano',ns*4,'pz','pin']);
   hw.push(['Chiodi/viti schiena',Math.ceil(2*((w-2*t)+(hc-2*t))/150),'pz','screw']);
   if(pl>0)hw.push(['Piedini regolabili',4+(w>800?2:0)+(w>1500?2:0),'pz','foot']);
+  const cup=CFG.ops.cup,plt=CFG.ops.plate,pin=CFG.ops.pin,sld=CFG.ops.slide,hnd=CFG.ops.handle,JL=jointOf(p);
   const box=(cat,label,cx,cy,cz,sx,sy,sz,grp,unit)=>H.push({cat,label,k:'box',c:[cx,cy,cz],s:[sx,sy,sz],grp:grp||null,unit:unit?1:0,always:cat==='handle'});
   const cyl=(cat,label,cx,cy,cz,r,len,ax,grp,unit)=>H.push({cat,label,k:'cyl',c:[cx,cy,cz],r,len,ax,grp:grp||null,unit:unit?1:0,always:false});
   doorsInfo.forEach(D=>{
-    const gid='door'+D.i,cx=D.left?D.x0+22.5:D.x0+D.Wd-22.5,px=D.left?t+1.5:w-t-1.5;
+    const gid='door'+D.i,cx=D.left?D.x0+cup.edge:D.x0+D.Wd-cup.edge,px=D.left?t+1.5:w-t-1.5;
     for(let k=0;k<D.hp;k++){
       const y=D.dY0+100+k*(D.dH-200)/(D.hp-1);
-      cyl('hinge',p.hinge,cx,y,d+6,17.5,12,'z',gid,1);
+      cyl('hinge',p.hinge,cx,y,d+cup.pr/2,cup.d/2,cup.pr,'z',gid,1);
       box('hinge',p.hinge+' (braccio)',cx,y,d-5,40,22,10,gid,0);
       box('hinge','Piastrina cerniera',px,y,d-10,3,45,14,null,0);
     }
@@ -209,40 +242,32 @@ function build(p){
   const nJ=Math.ceil(d/200)+1,zs=[];
   for(let k=0;k<nJ;k++)zs.push(nJ===1?d/2:(b+25)+k*((d-25)-(b+25))/(nJ-1));
   const levels=[pl+t/2,h-t/2];if(both)levels.push(drawerTop+t/2);
-  levels.forEach(y=>[0,1].forEach(side=>zs.forEach(z=>{
-    const sg=side?-1:1,xo=side?w:0;
-    if(p.joint==='Confirmat')cyl('joint','Confirmat',xo+sg*25,y,z,3.5,50,'x',null,1);
-    else if(p.joint==='Spinotto + colla')cyl('joint','Spinotto',xo+sg*t,y,z,4,30,'x',null,1);
-    else if(p.joint==='Clamex P')box('joint','Clamex P',xo+sg*(t+6),y,z,24,8,14,null,1);
-    else{cyl('joint','Cabineo (calotta)',xo+sg*6,y,z,7.5,12,'x',null,1);cyl('joint','Cabineo (perno)',xo+sg*20,y,z,3,40,'x',null,0)}
-  })));
-  shelfYs.forEach(y=>[t+6,w-t-6].forEach(x=>[b+37,d-20-37].forEach(z=>cyl('pin','Reggiripiano',x,y-3,z,2.5,12,'x',null,1))));
+  const jx0=JL.side.face==='est'?0:t-(JL.side.pr||t),jx1=t+JL.end.pr,jl=Math.max(jx1-jx0,4),jr=Math.max(2,Math.min(JL.end.d,JL.side.d)/2),jcx=(jx0+jx1)/2;
+  levels.forEach(y=>[0,1].forEach(side=>zs.forEach(z=>cyl('joint',JL.name,side?w-jcx:jcx,y,z,jr,jl,'x',null,1))));
+  shelfYs.forEach(y=>[t+pin.pr/2,w-t-pin.pr/2].forEach(x=>[b+pin.set,d-20-pin.set].forEach(z=>cyl('pin','Reggiripiano',x,y-pin.under,z,pin.d/2,pin.pr,'x',null,1))));
   if(pl>0){
     const fp=[[60,60],[w-60,60],[60,d-60],[w-60,d-60]];
     if(w>800)fp.push([w/2,60],[w/2,d-60]);
     if(w>1500)fp.push([w/3,d/2],[2*w/3,d/2]);
     fp.forEach(q=>cyl('foot','Piedino regolabile',q[0],pl/2,q[1],20,pl,'y',null,1));
   }
-  const hole=(pt,u,v,dm,pr,face,type)=>{if(pt)(pt.holes=pt.holes||[]).push({u,v,d:dm,pr,face,type})};
-  const JS={'Confirmat':[[7,t,'est','Confirmat Ø7 passante'],[5,50,'bordo','Confirmat Ø5×50']],
-    'Spinotto + colla':[[8,15,'int','Spinotto Ø8×15'],[8,15,'bordo','Spinotto Ø8×15']],
-    'Clamex P':[[10,12,'int','Clamex P Ø10×12'],[10,12,'bordo','Clamex P Ø10×12']],
-    'Cabineo':[[15,12,'est','Cabineo calotta Ø15×12'],[8,34,'bordo','Cabineo Ø8×34']]}[p.joint];
+  const hole=(pt,u,v,dm,pr,face,type,tool)=>{if(pt)(pt.holes=pt.holes||[]).push({u,v,d:dm,pr,face,type,tool})};
+  const jh=(sp,u,v,sp2,lab)=>hole(sp,u,v,sp2.d,sp2.pr||t,sp2.face,JL.name+' ('+lab+') Ø'+sp2.d+'×'+(sp2.pr||t),sp2.tool);
   [{y:pl+t/2,pan:botP},{y:h-t/2,pan:topP}].concat(fixP?[{y:drawerTop+t/2,pan:fixP}]:[]).forEach(lv=>zs.forEach(z=>{
-    [sideL,sideR].forEach((sp,si)=>{hole(sp,lv.y-pl,z,...JS[0]);hole(lv.pan,si?lv.pan.L:0,z-b,...JS[1])});
+    [sideL,sideR].forEach((sp,si)=>{jh(sp,lv.y-pl,z,JL.side,'fianco');jh(lv.pan,si?lv.pan.L:0,z-b,JL.end,'bordo')});
   }));
-  shelfYs.forEach(y=>[sideL,sideR].forEach(sp=>[b+37,d-20-37].forEach(z=>hole(sp,y-3-pl,z,5,12,'int','Reggiripiano Ø5×12'))));
+  shelfYs.forEach(y=>[sideL,sideR].forEach(sp=>[b+pin.set,d-20-pin.set].forEach(z=>hole(sp,y-pin.under-pl,z,pin.d,pin.pr,'int','Reggiripiano Ø'+pin.d+'×'+pin.pr,pin.tool))));
   doorsInfo.forEach(D=>{
     for(let k=0;k<D.hp;k++){
       const y=D.dY0+100+k*(D.dH-200)/(D.hp-1),sp=D.left?sideL:sideR;
-      hole(D.part,y-D.dY0,D.left?22.5:D.Wd-22.5,35,12,'int','Tazza cerniera Ø35×12');
-      hole(sp,y-pl-16,d-37,5,12,'int','Piastrina cerniera Ø5×12');hole(sp,y-pl+16,d-37,5,12,'int','Piastrina cerniera Ø5×12');
+      hole(D.part,y-D.dY0,D.left?cup.edge:D.Wd-cup.edge,cup.d,cup.pr,'int','Tazza cerniera Ø'+cup.d+'×'+cup.pr,cup.tool);
+      [-1,1].forEach(q=>hole(sp,y-pl+q*plt.pitch/2,d-plt.dist,plt.d,plt.pr,'int','Piastrina cerniera Ø'+plt.d+'×'+plt.pr,plt.tool));
     }
-    [-1,1].forEach(q=>hole(D.part,D.hh.hy+q*(D.hh.hl/2-5)-D.dY0,D.hh.hx-D.x0,5,ft,'est','Maniglia Ø5 passante'));
+    [-1,1].forEach(q=>hole(D.part,D.hh.hy+q*(D.hh.hl/2-5)-D.dY0,D.hh.hx-D.x0,hnd.d,ft,'est','Maniglia Ø'+hnd.d+' passante',hnd.tool));
   });
   drInfo.forEach(D=>{
-    [-1,1].forEach(q=>hole(D.part,w/2+q*(D.hh.hl/2-5)-2,D.fh/2,5,ft,'est','Maniglia Ø5 passante'));
-    [d-37,d-165,d-293].filter(z=>z>b+30).forEach(z=>[sideL,sideR].forEach(sp=>hole(sp,D.y0+25-pl,z,5,12,'int','Guida cassetto Ø5×12')));
+    [-1,1].forEach(q=>hole(D.part,w/2+q*(D.hh.hl/2-5)-2,D.fh/2,hnd.d,ft,'est','Maniglia Ø'+hnd.d+' passante',hnd.tool));
+    Array.from({length:Math.max(0,Math.round(sld.count))},(_,k)=>d-sld.first-k*sld.pitch).filter(z=>z>b+30).forEach(z=>[sideL,sideR].forEach(sp=>hole(sp,D.y0+25-pl,z,sld.d,sld.pr,'int','Guida cassetto Ø'+sld.d+'×'+sld.pr,sld.tool)));
   });
   return{parts,hw,H};
 }
@@ -482,7 +507,7 @@ const DEFPR={mat:{bianco:22,rovere:38,noce:55,grigio:26,antracite:30,nero:32,fib
   t:{cut:1.5,edge:1.5,drill:1,asm:25,door:12,drawer:20,shelf:4},markup:30,vat:22,sheetL:2800,sheetW:2070,kerf:4,trim:10,rot:0,nest:0};
 const PRF=[
  ['Pannelli €/m²',[['mat.bianco','Bianco'],['mat.rovere','Rovere'],['mat.noce','Noce'],['mat.grigio','Grigio'],['mat.antracite','Antracite'],['mat.nero','Nero'],['mat.fibra','Fibra (schiena/fondi)'],['waste','Sfrido %']]],
- ['Bordo e ferramenta €',[['edge','Bordo €/m'],['hw.hinge','Cerniera'],['hw.plate','Piastrina'],['hw.slide','Guida cassetto (coppia)'],['hw.handle','Maniglia'],['hw.joint','Giunzione'],['hw.pin','Reggiripiano'],['hw.screw','Chiodi/viti schiena'],['hw.foot','Piedino']]],
+ ['Bordo e ferramenta €',[['edge','Bordo €/m'],['hw.hinge','Cerniera'],['hw.plate','Piastrina'],['hw.slide','Guida cassetto (coppia)'],['hw.handle','Maniglia'],['hw.pin','Reggiripiano'],['hw.screw','Chiodi/viti schiena'],['hw.foot','Piedino']]],
  ['Tempi (minuti)',[['t.cut','Taglio per pezzo'],['t.edge','Bordatura per metro'],['t.drill','Foratura per pezzo'],['t.asm','Montaggio base'],['t.door','Montaggio per anta'],['t.drawer','Montaggio per cassetto'],['t.shelf','Montaggio per ripiano']]],
  ['Economia',[['rate','Costo orario €/h'],['markup','Ricarico %'],['vat','IVA %']]]
 ];
@@ -512,7 +537,7 @@ function costOf(p){
     edge+=r.e;pieces+=r.q;if(r.n==='Ripiano')shelves+=r.q;
   });
   const edgeC=edge/1000*PR.edge;
-  let hwC=0;m.hw.forEach(x=>{hwC+=x[1]*(PR.hw[x[3]]||0)});
+  let hwC=0;m.hw.forEach(x=>{hwC+=x[1]*(x[3]==='joint'?jointOf(p).price:(PR.hw[x[3]]||0))});
   const hrs={taglio:pieces*PR.t.cut/60,bordatura:edge/1000*PR.t.edge/60,foratura:pieces*PR.t.drill/60,
     montaggio:(PR.t.asm+p.doors*PR.t.door+p.drawers*PR.t.drawer+shelves*PR.t.shelf)/60};
   const hours=hrs.taglio+hrs.bordatura+hrs.foratura+hrs.montaggio;
@@ -718,14 +743,14 @@ function progText(it){
   let s=`[COMMENTO]\nCabinet Studio - esportazione generica (non specifica per una macchina)\n[PEZZO]\nID=${it.id} NOME=${it.n} MOBILE=${it.mobName}\nMATERIALE=${it.matName}\n[PARAMETRI]\nN10 G71 LX=${n1(it.L)} LY=${n1(it.W)} LZ=${n1(it.t)}\n[CONTORNATURA]\n`;
   s+=`N10 G0 X0.0 Y0.0\nN20 G1 X${n1(it.L)} Y0.0\nN30 G1 X${n1(it.L)} Y${n1(it.W)}\nN40 G1 X0.0 Y${n1(it.W)}\nN50 G1 X0.0 Y0.0\n[FORATURA]\n`;
   it.holes.slice().sort((a,b)=>a.u-b.u||a.v-b.v).forEach((h,i)=>{
-    s+=`N${100+i*10} FACCIA=${faceName[h.face]} X${n1(h.u)} Y${n1(h.v)}${h.face==='bordo'?' Z'+n1(it.t/2):''} D=${n1(h.d)} PRF=${n1(h.pr)} TIPO="${h.type}"\n`;
+    s+=`N${100+i*10} FACCIA=${faceName[h.face]} X${n1(h.u)} Y${n1(h.v)}${h.face==='bordo'?' Z'+n1(it.t/2):''} D=${n1(h.d)} PRF=${n1(h.pr)} T=${h.tool||0} TIPO="${h.type}"\n`;
   });
   return s+'%\n';
 }
 function csvHoles(items){
   const c=x=>String(x).replace('.',',');
-  const rows=['Id;Mobile;Pezzo;Lunghezza;Larghezza;Spessore;Faccia;X;Y;Diametro;Profondita;Tipo'];
-  items.forEach(it=>it.holes.forEach(h=>rows.push([it.id,it.mobName,it.n,c(n1(it.L)),c(n1(it.W)),it.t,faceName[h.face],c(n1(h.u)),c(n1(h.v)),c(n1(h.d)),c(n1(h.pr)),h.type].join(';'))));
+  const rows=['Id;Mobile;Pezzo;Lunghezza;Larghezza;Spessore;Faccia;X;Y;Diametro;Profondita;Utensile;Tipo'];
+  items.forEach(it=>it.holes.forEach(h=>rows.push([it.id,it.mobName,it.n,c(n1(it.L)),c(n1(it.W)),it.t,faceName[h.face],c(n1(h.u)),c(n1(h.v)),c(n1(h.d)),c(n1(h.pr)),h.tool?'T'+h.tool:'',h.type].join(';'))));
   return rows.join('\n');
 }
 function csvNest(G){
@@ -789,8 +814,8 @@ function renderProd(){
   t+='</table></div><div>';
   if(it){
     t+=`<b>${esc(it.id)} · ${esc(it.n)} · ${Math.round(it.L)}×${Math.round(it.W)}×${it.t} mm</b>${pieceSVG(it)}<div class="note"><span style="color:#2563eb">●</span> faccia interna &nbsp;<span style="color:#dc2626">●</span> faccia esterna/a vista &nbsp;<span style="color:#16a34a">■</span> foro sul bordo. Origine: angolo in basso a sinistra.</div>`;
-    t+='<table style="margin-top:8px"><tr><th>Faccia</th><th class="n">X</th><th class="n">Y</th><th class="n">Ø</th><th class="n">Prof.</th><th>Tipo</th></tr>';
-    it.holes.slice().sort((a,b)=>a.u-b.u||a.v-b.v).forEach(x=>{t+=`<tr><td>${faceName[x.face]}</td><td class="n">${n1(x.u)}</td><td class="n">${n1(x.v)}</td><td class="n">${n1(x.d)}</td><td class="n">${n1(x.pr)}</td><td>${esc(x.type)}</td></tr>`});
+    t+='<table style="margin-top:8px"><tr><th>Faccia</th><th class="n">X</th><th class="n">Y</th><th class="n">Ø</th><th class="n">Prof.</th><th>Ut.</th><th>Tipo</th></tr>';
+    it.holes.slice().sort((a,b)=>a.u-b.u||a.v-b.v).forEach(x=>{t+=`<tr><td>${faceName[x.face]}</td><td class="n">${n1(x.u)}</td><td class="n">${n1(x.v)}</td><td class="n">${n1(x.d)}</td><td class="n">${n1(x.pr)}</td><td>${x.tool?'T'+x.tool:'—'}</td><td>${esc(x.type)}</td></tr>`});
     t+='</table>';
   }
   $('#prHoles').innerHTML=t+'</div></div>';
@@ -968,6 +993,73 @@ function renderPlan(){
   $('#stSel').innerHTML=catalog().filter(k=>!PL.stock[k]).map(k=>`<option value="${k}">${esc(keyLabel(k))}</option>`).join('');
 }
 
+/* ---------- scheda Configurazione ---------- */
+let CFJ=0;
+const TTYPE={vert:'Punta verticale',oriz:'Punta orizzontale',fresa:'Fresa',lama:'Lama'};
+function toolSel(attr,val){
+  return `<select ${attr}><option value="0">—</option>${CFG.tools.map(t=>`<option value="${t.n}"${t.n===val?' selected':''}>T${t.n} · ${esc(t.name)}</option>`).join('')}</select>`;
+}
+function fillJoints(){
+  const el=document.querySelector('#side [data-s=joint]');if(!el)return;
+  if(!CFG.joints.find(j=>j.name===P.joint))P.joint=CFG.joints[0].name;
+  el.innerHTML=CFG.joints.map(j=>`<option>${esc(j.name)}</option>`).join('');el.value=P.joint;
+}
+function cfgChanged(){saveCFG();fillJoints();refreshAll();updateQuote();renderCfg()}
+function renderCfg(){
+  if(!$('#cfBox'))return;
+  const numI=(attr,v,w)=>`<input type="number" step="any" value="${v}" ${attr} style="width:${w||80}px">`;
+  let t='<table><tr><th>N.</th><th>Nome</th><th class="n">Ø mm</th><th>Tipo</th><th class="n">Avanzamento</th><th></th></tr>';
+  CFG.tools.forEach((x,i)=>{t+=`<tr><td>${numI(`data-ct="${i}|n"`,x.n,60)}</td><td><input type="text" value="${esc(x.name)}" data-ct="${i}|name"></td><td class="n">${numI(`data-ct="${i}|d"`,x.d,70)}</td>
+    <td><select data-ct="${i}|type">${Object.entries(TTYPE).map(([k,v])=>`<option value="${k}"${k===x.type?' selected':''}>${v}</option>`).join('')}</select></td><td class="n">${numI(`data-ct="${i}|feed"`,x.feed,70)}</td><td><button data-ctx="${i}">Elimina</button></td></tr>`});
+  t+='</table><div class="btns" style="margin-top:10px"><button id="cfAddT">Aggiungi utensile</button></div>';
+  $('#cfTools').innerHTML=t;
+  if(CFJ>=CFG.joints.length)CFJ=0;
+  const J=CFG.joints[CFJ],faceS=(attr,v)=>`<select ${attr}>${[['int','Interna'],['est','Esterna'],['bordo','Bordo']].map(([k,n])=>`<option value="${k}"${k===v?' selected':''}>${n}</option>`).join('')}</select>`;
+  const part=(k,lab)=>`<h3>${lab}</h3><div class="pgrid"><div><label>Ø foro mm</label>${numI(`data-cj="${k}.d"`,J[k].d,'100%')}</div><div><label>Profondità mm (0 = passante)</label>${numI(`data-cj="${k}.pr"`,J[k].pr,'100%')}</div><div><label>Faccia</label>${faceS(`data-cj="${k}.face"`,J[k].face)}</div><div><label>Utensile</label>${toolSel(`data-cj="${k}.tool"`,J[k].tool)}</div></div>`;
+  $('#cfJoints').innerHTML=`<div class="btns" style="margin-bottom:10px"><select id="cfJSel" style="width:auto">${CFG.joints.map((j,i)=>`<option value="${i}"${i===CFJ?' selected':''}>${esc(j.name)}</option>`).join('')}</select><button id="cfJDup">Duplica</button><button id="cfJDel">Elimina</button></div>
+   <div class="pgrid"><div><label>Nome</label><input type="text" value="${esc(J.name)}" data-cj="name"></div><div><label>Prezzo € a pezzo</label>${numI('data-cj="price"',J.price,'100%')}</div></div>
+   ${part('side','Foro sul fianco (pannello che riceve la vite o lo spinotto)')}${part('end','Foro sul bordo del pannello (top, fondo, ripiano fisso)')}`;
+  const O=CFG.ops,op=(path,lab,v)=>`<div><label>${lab}</label>${numI(`data-co="${path}"`,v,'100%')}</div>`,tl=(path,v)=>`<div><label>Utensile</label>${toolSel(`data-co="${path}"`,v)}</div>`;
+  $('#cfOps').innerHTML=`<h3>Tazza cerniera (sull'anta)</h3><div class="pgrid">${op('cup.d','Ø mm',O.cup.d)}${op('cup.pr','Profondità mm',O.cup.pr)}${op('cup.edge','Distanza dal bordo mm',O.cup.edge)}${tl('cup.tool',O.cup.tool)}</div>
+   <h3>Piastrina cerniera (sul fianco)</h3><div class="pgrid">${op('plate.d','Ø mm',O.plate.d)}${op('plate.pr','Profondità mm',O.plate.pr)}${op('plate.dist','Distanza dal fronte mm',O.plate.dist)}${op('plate.pitch','Interasse mm',O.plate.pitch)}${tl('plate.tool',O.plate.tool)}</div>
+   <h3>Reggiripiano</h3><div class="pgrid">${op('pin.d','Ø mm',O.pin.d)}${op('pin.pr','Profondità mm',O.pin.pr)}${op('pin.set','Distanza da fronte/retro mm',O.pin.set)}${op('pin.under','Quota sotto il ripiano mm',O.pin.under)}${tl('pin.tool',O.pin.tool)}</div>
+   <h3>Guide cassetto (sul fianco)</h3><div class="pgrid">${op('slide.d','Ø mm',O.slide.d)}${op('slide.pr','Profondità mm',O.slide.pr)}${op('slide.first','Primo foro dal fronte mm',O.slide.first)}${op('slide.pitch','Interasse mm',O.slide.pitch)}${op('slide.count','Numero fori',O.slide.count)}${tl('slide.tool',O.slide.tool)}</div>
+   <h3>Maniglie (passanti)</h3><div class="pgrid">${op('handle.d','Ø mm',O.handle.d)}${tl('handle.tool',O.handle.tool)}</div>`;
+  const num=v=>{const x=parseFloat(v);return isFinite(x)?x:0};
+  document.querySelectorAll('[data-ct]').forEach(el=>el.onchange=()=>{
+    const[i,f]=el.dataset.ct.split('|'),x=CFG.tools[+i];
+    x[f]=(f==='name'||f==='type')?el.value:num(el.value);
+    if(f==='n'){x.n=Math.max(1,Math.round(x.n));}
+    cfgChanged();
+  });
+  document.querySelectorAll('[data-ctx]').forEach(el=>el.onclick=()=>{CFG.tools.splice(+el.dataset.ctx,1);cfgChanged()});
+  $('#cfAddT').onclick=()=>{CFG.tools.push({n:Math.max(0,...CFG.tools.map(t=>t.n))+1,name:'Nuovo utensile',d:8,type:'vert',feed:3});cfgChanged()};
+  $('#cfJSel').onchange=e=>{CFJ=+e.target.value;renderCfg()};
+  document.querySelectorAll('[data-cj]').forEach(el=>el.onchange=()=>{
+    const path=el.dataset.cj.split('.'),last=path.pop(),o=path.reduce((a,k)=>a[k],J);
+    const v=(last==='name'||last==='face')?el.value:num(el.value);
+    if(last==='name'){
+      const old=J.name,nv=v.trim()||old;
+      if(CFG.joints.some((j,i)=>i!==CFJ&&j.name===nv)){renderCfg();return}
+      J.name=nv;if(P.joint===old)P.joint=nv;QT.lines.forEach(l=>{if(l.p.joint===old)l.p.joint=nv});saveQ();
+    }else o[last]=(last==='tool')?Math.round(v):v;
+    cfgChanged();
+  });
+  $('#cfJDup').onclick=()=>{const c=JSON.parse(JSON.stringify(J));c.name=J.name+' (copia)';let n=2;while(CFG.joints.some(j=>j.name===c.name))c.name=J.name+' (copia '+n++ +')';CFG.joints.push(c);CFJ=CFG.joints.length-1;cfgChanged()};
+  $('#cfJDel').onclick=()=>{if(CFG.joints.length<2)return;CFG.joints.splice(CFJ,1);CFJ=0;cfgChanged()};
+  document.querySelectorAll('[data-co]').forEach(el=>el.onchange=()=>{
+    const[a,b]=el.dataset.co.split('.');CFG.ops[a][b]=b==='tool'||b==='count'?Math.round(num(el.value)):num(el.value);cfgChanged();
+  });
+}
+function buildCfgUI(){
+  $('#cfBox').innerHTML=`<div class="card"><h3>Utensili</h3><div id="cfTools"></div><div class="note">Il numero dell'utensile compare nei fori e nei programmi esportati.</div></div>
+  <div class="card"><h3>Giunzioni</h3><div id="cfJoints"></div><div class="note">Le giunzioni qui definite compaiono nel menu «Giunzione» a sinistra. Il prezzo sostituisce quello del listino.</div></div>
+  <div class="card"><h3>Lavorazioni</h3><div id="cfOps"></div></div>
+  <div class="btns"><button id="cfReset">Ripristina valori predefiniti</button></div>`;
+  $('#cfReset').onclick=()=>{CFG=CFGDEF();CFJ=0;cfgChanged()};
+  renderCfg();
+}
+
 /* ---------- avvio ---------- */
 function refreshAll(){
   sanitize();
@@ -975,7 +1067,7 @@ function refreshAll(){
   renderTables(model);rebuild3D(model);if(typeof renderProd==='function'&&$('#prNest0'))renderProd();
 }
 function start(){
-  buildSide();sanitize();refreshUI();
+  buildSide();fillJoints();sanitize();refreshUI();
   document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
     document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
     document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id===b.dataset.t));
@@ -987,7 +1079,7 @@ function start(){
   $('#bGhost').onclick=e=>{ghost=!ghost;showHw=ghost;e.target.classList.toggle('on',ghost);$('#bHw').classList.toggle('on',showHw);applyGhost()};
   $('#bHw').onclick=e=>{showHw=!showHw;e.target.classList.toggle('on',showHw);applyGhost()};
   $('#expl').oninput=e=>{expl=e.target.value/100};
-  init3D();refreshAll();buildQuoteUI();buildProdUI();buildPlanUI();
+  init3D();refreshAll();buildQuoteUI();buildProdUI();buildPlanUI();buildCfgUI();
   $('#pvClose').onclick=()=>{$('#pv').style.display='none'};
   $('#pvPrint').onclick=()=>{try{window.print()}catch(e){}};
   try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
