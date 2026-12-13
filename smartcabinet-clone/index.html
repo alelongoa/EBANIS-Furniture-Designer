@@ -123,7 +123,7 @@ function build(p){
   S('Fondo','c',t,w-2*t,d-b,[t,pl,b,w-2*t,t,d-b],w-2*t);
   S('Top','c',t,w-2*t,d-b,[t,h-t,b,w-2*t,t,d-b],w-2*t);
   S('Schiena','b',b,hc-2*t,w-2*t,[t,pl+t,0,w-2*t,hc-2*t,b],0);
-  if(pl>0)S('Zoccolo','c',t,w-2*t,pl,[t,0,30,w-2*t,pl,t],0);
+  if(pl>0)S('Zoccolo','c',t,w-2*t,pl,[t,0,d-30-t,w-2*t,pl,t],0);
   const FH=hc-4,nd=p.drawers,nD=p.doors;
   const dhE=nd>0?(nD>0?Math.min(p.dh,(FH-150)/nd):FH/nd):0;
   const both=nd>0&&nD>0;
