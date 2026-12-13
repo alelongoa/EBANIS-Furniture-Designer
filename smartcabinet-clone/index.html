@@ -38,6 +38,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .hud{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:rgba(255,255,255,.92);padding:6px 8px;border-radius:8px;border:1px solid var(--line)}
 .hud label{font-size:12px;color:var(--mut)}
 .hud input[type=range]{width:90px}
+.legend{position:absolute;left:10px;bottom:10px;background:rgba(255,255,255,.92);padding:6px 10px;border-radius:8px;border:1px solid var(--line);font-size:12px;display:none}.legend div{margin:2px 0}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
 .info{position:absolute;right:10px;bottom:10px;background:rgba(255,255,255,.92);padding:6px 10px;border-radius:8px;border:1px solid var(--line);font-size:12px}
 .scroll{overflow:auto;padding:14px;height:100%}
 table{border-collapse:collapse;width:100%;background:#fff;border:1px solid var(--line)}
@@ -66,9 +67,10 @@ h3{margin:18px 0 8px;font-size:14px}h3:first-child{margin-top:0}
     <canvas id="cv"></canvas>
     <div class="hud">
       <button data-v="3d">3D</button><button data-v="f">Fronte</button><button data-v="l">Lato</button><button data-v="a">Alto</button>
-      <button id="bDoors">Apri ante</button><button id="bDr">Apri cassetti</button>
+      <button id="bGhost">Trasparenza</button><button id="bHw">Ferramenta</button><button id="bDoors">Apri ante</button><button id="bDr">Apri cassetti</button>
       <label>Esploso <input type="range" id="expl" min="0" max="100" value="0"></label>
     </div>
+    <div class="legend" id="legend"></div>
     <div class="info" id="info"></div>
   </div>
   <div class="pane" id="pcut"><div class="scroll" id="cutBox"></div></div>
@@ -84,6 +86,7 @@ const MATS={
   grigio:{n:'Grigio',c:0x9aa0a6},antracite:{n:'Antracite',c:0x3a3d40},nero:{n:'Nero',c:0x1b1b1b}
 };
 const BACKCOL=0xd9cdb4;
+const HWC={hinge:['Cerniere',0x2563eb],slide:['Guide cassetto',0xea580c],joint:['Giunzioni',0xdc2626],pin:['Reggiripiano',0x16a34a],foot:['Piedini',0x7c3aed],handle:['Maniglie',0x374151]};
 const DEF={name:'Mobile 1',w:900,h:1800,d:500,t:18,pl:80,shelves:3,doors:2,drawers:0,dh:200,
   mc:'bianco',mf:'rovere',joint:'Confirmat',hinge:'Blum Clip Top',slide:'Blum Tandem'};
 const NUM=[
@@ -112,7 +115,7 @@ const f1=n=>(Math.round(n*10)/10).toString().replace('.',',');
 /* ---------- modello ---------- */
 function build(p){
   const w=p.w,h=p.h,d=p.d,t=p.t,pl=p.pl,b=8,g=3,ft=18,dt=12;
-  const hc=h-pl,parts=[],hw=[];
+  const hc=h-pl,parts=[],hw=[],H=[],doorsInfo=[],drInfo=[],shelfYs=[];
   const add=o=>{o.q=1;parts.push(o);return o};
   const S=(n,m,tt,L,W,box,e,grp,ex)=>add(Object.assign({n,m,t:tt,L,W,box,e:e||0,grp:grp||null},ex||{}));
   S('Fianco','c',t,hc,d,[0,pl,0,t,hc,d],hc);
@@ -131,7 +134,7 @@ function build(p){
   const space=(h-t)-ib;
   for(let k=0;k<ns;k++){
     const y=ib+(k+1)*(space-ns*t)/(ns+1)+k*t;
-    S('Ripiano','c',t,w-2*t-2,d-b-20,[t+1,y,b,w-2*t-2,t,d-b-20],w-2*t-2);
+    S('Ripiano','c',t,w-2*t-2,d-b-20,[t+1,y,b,w-2*t-2,t,d-b-20],w-2*t-2);shelfYs.push(y);
   }
   let hingesTot=0;
   if(nD>0){
@@ -140,7 +143,7 @@ function build(p){
     for(let i=0;i<nD;i++){
       const left=i<nD/2;
       S('Anta','f',ft,dH,Wd,[2+i*(Wd+g),dY0,d,Wd,dH,ft],2*(Wd+dH),'door'+i,{kind:'door',left});
-      hingesTot+=hp;
+      hingesTot+=hp;doorsInfo.push({i,x0:2+i*(Wd+g),Wd,dY0,dH,left,hp});
     }
     hw.push(['Cerniere '+p.hinge,hingesTot,'pz'],['Piastrine cerniera',hingesTot,'pz']);
   }
@@ -156,7 +159,7 @@ function build(p){
       S('Cassetto fianco','c',dt,L,hb,[x0+wb-dt,y0,z0,dt,hb,L],0,gid);
       S('Cassetto frontale/retro','c',dt,wb-2*dt,hb,[x0+dt,y0,z0,wb-2*dt,hb,dt],0,gid);
       S('Cassetto frontale/retro','c',dt,wb-2*dt,hb,[x0+dt,y0,z0+L-dt,wb-2*dt,hb,dt],0,gid);
-      S('Cassetto fondo','b',4,wb,L,[x0,y0+6,z0,wb,4,L],0,gid);
+      S('Cassetto fondo','b',4,wb,L,[x0,y0+6,z0,wb,4,L],0,gid);drInfo.push({i,y,fh,L,hb,x0,y0});
     }
     hw.push(['Guide cassetto '+p.slide+' (coppia)',nd,'pz']);
   }
@@ -167,7 +170,46 @@ function build(p){
   if(ns>0)hw.push(['Reggiripiano',ns*4,'pz']);
   hw.push(['Chiodi/viti schiena',Math.ceil(2*((w-2*t)+(hc-2*t))/150),'pz']);
   if(pl>0)hw.push(['Piedini regolabili',4+(w>800?2:0)+(w>1500?2:0),'pz']);
-  return{parts,hw};
+  const box=(cat,label,cx,cy,cz,sx,sy,sz,grp,unit)=>H.push({cat,label,k:'box',c:[cx,cy,cz],s:[sx,sy,sz],grp:grp||null,unit:unit?1:0,always:cat==='handle'});
+  const cyl=(cat,label,cx,cy,cz,r,len,ax,grp,unit)=>H.push({cat,label,k:'cyl',c:[cx,cy,cz],r,len,ax,grp:grp||null,unit:unit?1:0,always:false});
+  doorsInfo.forEach(D=>{
+    const gid='door'+D.i,cx=D.left?D.x0+22.5:D.x0+D.Wd-22.5,px=D.left?t+1.5:w-t-1.5;
+    for(let k=0;k<D.hp;k++){
+      const y=D.dY0+100+k*(D.dH-200)/(D.hp-1);
+      cyl('hinge',p.hinge,cx,y,d+6,17.5,12,'z',gid,1);
+      box('hinge',p.hinge+' (braccio)',cx,y,d-5,40,22,10,gid,0);
+      box('hinge','Piastrina cerniera',px,y,d-10,3,45,14,null,0);
+    }
+    const hy=Math.min(Math.max(1000,D.dY0+150),D.dY0+D.dH-150),hx=D.left?D.x0+D.Wd-40:D.x0+40,hl=Math.min(200,D.dH*0.3);
+    box('handle','Maniglia',hx,hy,d+ft+18,10,hl,8,gid,1);
+    box('handle','Maniglia',hx,hy+hl/2-5,d+ft+7,10,10,14,gid,0);box('handle','Maniglia',hx,hy-hl/2+5,d+ft+7,10,10,14,gid,0);
+  });
+  drInfo.forEach(D=>{
+    const gid='dr'+D.i,cz=d-D.L/2,cy=D.y0+25;
+    box('slide',p.slide,t+2,cy,cz,4,22,D.L,null,1);box('slide',p.slide,w-t-2,cy,cz,4,22,D.L,null,0);
+    box('slide',p.slide+' (mobile)',t+7,cy,cz,4,18,D.L,gid,0);box('slide',p.slide+' (mobile)',w-t-7,cy,cz,4,18,D.L,gid,0);
+    const hl=Math.min(192,(w-4)*0.3),hy=D.y+D.fh/2;
+    box('handle','Maniglia',w/2,hy,d+ft+18,hl,10,8,gid,1);
+    box('handle','Maniglia',w/2-hl/2+5,hy,d+ft+7,10,10,14,gid,0);box('handle','Maniglia',w/2+hl/2-5,hy,d+ft+7,10,10,14,gid,0);
+  });
+  const nJ=Math.ceil(d/200)+1,zs=[];
+  for(let k=0;k<nJ;k++)zs.push(nJ===1?d/2:(b+25)+k*((d-25)-(b+25))/(nJ-1));
+  const levels=[pl+t/2,h-t/2];if(both)levels.push(drawerTop+t/2);
+  levels.forEach(y=>[0,1].forEach(side=>zs.forEach(z=>{
+    const sg=side?-1:1,xo=side?w:0;
+    if(p.joint==='Confirmat')cyl('joint','Confirmat',xo+sg*25,y,z,3.5,50,'x',null,1);
+    else if(p.joint==='Spinotto + colla')cyl('joint','Spinotto',xo+sg*t,y,z,4,30,'x',null,1);
+    else if(p.joint==='Clamex P')box('joint','Clamex P',xo+sg*(t+6),y,z,24,8,14,null,1);
+    else{cyl('joint','Cabineo (calotta)',xo+sg*6,y,z,7.5,12,'x',null,1);cyl('joint','Cabineo (perno)',xo+sg*20,y,z,3,40,'x',null,0)}
+  })));
+  shelfYs.forEach(y=>[t+6,w-t-6].forEach(x=>[b+37,d-20-37].forEach(z=>cyl('pin','Reggiripiano',x,y-3,z,2.5,12,'x',null,1))));
+  if(pl>0){
+    const fp=[[60,60],[w-60,60],[60,d-60],[w-60,d-60]];
+    if(w>800)fp.push([w/2,60],[w/2,d-60]);
+    if(w>1500)fp.push([w/3,d/2],[2*w/3,d/2]);
+    fp.forEach(q=>cyl('foot','Piedino regolabile',q[0],pl/2,q[1],20,pl,'y',null,1));
+  }
+  return{parts,hw,H};
 }
 function matLabel(m,t){return m==='c'?MATS[P.mc].n:m==='f'?MATS[P.mf].n:'Fibra '+t+' mm'}
 function aggregate(parts){
@@ -263,7 +305,7 @@ function fallback(csv){
 
 /* ---------- 3D ---------- */
 const SC=0.001;
-let renderer,scene,camera,root,nodes=[],cam={th:0.6,ph:1.15,r:3,tx:0,ty:0,tz:0},openD=0,openDr=0,wantD=false,wantDr=false,expl=0;
+let ghost=false,showHw=false,hwMeshes=[],MM=null,LM=null,baseInfo='',ray=null,renderer,scene,camera,root,nodes=[],cam={th:0.6,ph:1.15,r:3,tx:0,ty:0,tz:0},openD=0,openDr=0,wantD=false,wantDr=false,expl=0;
 function init3D(){
   if(typeof THREE==='undefined'){$('#info').textContent='Libreria 3D non caricata (serve internet la prima volta).';return}
   const cv=$('#cv');
@@ -274,13 +316,13 @@ function init3D(){
   scene.add(new THREE.HemisphereLight(0xffffff,0x9aa0a8,0.85));
   const dl=new THREE.DirectionalLight(0xffffff,0.6);dl.position.set(2,4,3);scene.add(dl);
   const grid=new THREE.GridHelper(6,60,0xc5cad2,0xd9dde3);scene.add(grid);
-  root=new THREE.Group();scene.add(root);
+  root=new THREE.Group();scene.add(root);ray=new THREE.Raycaster();
   const ptrs=new Map();let pd=0;
   cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);pd=0});
   cv.addEventListener('pointerup',e=>{ptrs.delete(e.pointerId)});
   cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId)});
   cv.addEventListener('pointermove',e=>{
-    if(!ptrs.has(e.pointerId))return;
+    if(!ptrs.has(e.pointerId)){hover(e);return}
     const o=ptrs.get(e.pointerId);
     if(ptrs.size===1){
       cam.th-=(e.clientX-o[0])*0.008;cam.ph=Math.min(1.55,Math.max(0.05,cam.ph-(e.clientY-o[1])*0.008));
@@ -310,7 +352,7 @@ function rebuild3D(model){
     const c=root.children[0];root.remove(c);
     c.traverse(o=>{if(o.geometry)o.geometry.dispose()});
   }
-  nodes=[];const gm={};
+  nodes=[];hwMeshes=[];const gm={};
   const cc=new THREE.Vector3(P.w/2,P.h/2,P.d/2);
   const mats={c:new THREE.MeshStandardMaterial({color:MATS[P.mc].c,roughness:.75}),f:new THREE.MeshStandardMaterial({color:MATS[P.mf].c,roughness:.6}),b:new THREE.MeshStandardMaterial({color:BACKCOL,roughness:.9})};
   const lineMat=new THREE.LineBasicMaterial({color:0x3b3f46,transparent:true,opacity:.55});
@@ -335,10 +377,44 @@ function rebuild3D(model){
     mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo),lineMat));
     node.g.add(mesh);
   });
+  MM=mats;LM=lineMat;
+  model.H.forEach(it=>{
+    const c=new THREE.Vector3(it.c[0],it.c[1],it.c[2]);
+    let node=it.grp?gm[it.grp]:null;
+    if(!node){
+      const g=new THREE.Group();
+      node={g,base:c.clone(),kind:'static',off:c.clone().sub(cc).multiplyScalar(0.8),front:false,L:0};
+      nodes.push(node);root.add(g);
+    }
+    let geo;
+    if(it.k==='box')geo=new THREE.BoxGeometry(it.s[0]*SC,it.s[1]*SC,it.s[2]*SC);
+    else{geo=new THREE.CylinderGeometry(it.r*SC,it.r*SC,it.len*SC,16);if(it.ax==='x')geo.rotateZ(Math.PI/2);else if(it.ax==='z')geo.rotateX(Math.PI/2)}
+    const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:HWC[it.cat][1],roughness:.4,metalness:.3}));
+    m.position.copy(c.sub(node.base).multiplyScalar(SC));
+    m.userData={label:it.label,cat:it.cat,always:it.always};
+    node.g.add(m);hwMeshes.push(m);
+  });
+  const cnt={};model.H.forEach(it=>{if(it.unit)cnt[it.cat]=(cnt[it.cat]||0)+1});
+  $('#legend').innerHTML=Object.keys(HWC).filter(k=>cnt[k]).map(k=>`<div><i style="background:#${HWC[k][1].toString(16).padStart(6,'0')}"></i>${HWC[k][0]}: ${cnt[k]}</div>`).join('');
+  applyGhost();
   const dx=P.w*SC,dy=P.h*SC,dz=P.d*SC;
   cam.tx=dx/2;cam.ty=dy/2;cam.tz=dz/2;
   if(!rebuild3D.done){cam.r=Math.max(dx,dy,dz)*2.6;rebuild3D.done=true}
-  $('#info').textContent=`${P.w} × ${P.h} × ${P.d} mm`;
+  baseInfo=`${P.w} × ${P.h} × ${P.d} mm`;$('#info').textContent=baseInfo;
+}
+function applyGhost(){
+  if(!MM)return;
+  Object.values(MM).forEach(m=>{m.transparent=ghost;m.opacity=ghost?0.14:1;m.depthWrite=!ghost;m.needsUpdate=true});
+  LM.opacity=ghost?0.9:0.55;
+  hwMeshes.forEach(m=>{m.visible=m.userData.always||showHw});
+  $('#legend').style.display=showHw?'block':'none';
+}
+function hover(e){
+  if(!ray||!hwMeshes.length)return;
+  const r=e.target.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1),camera);
+  const hit=ray.intersectObjects(hwMeshes.filter(m=>m.visible),false)[0];
+  $('#info').textContent=hit?hit.object.userData.label:baseInfo;
 }
 function placeNodes(){
   const cc=new THREE.Vector3(P.w/2,P.h/2,P.d/2);
@@ -381,6 +457,8 @@ function start(){
   document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>setView(b.dataset.v));
   $('#bDoors').onclick=e=>{wantD=!wantD;e.target.classList.toggle('on',wantD)};
   $('#bDr').onclick=e=>{wantDr=!wantDr;e.target.classList.toggle('on',wantDr)};
+  $('#bGhost').onclick=e=>{ghost=!ghost;showHw=ghost;e.target.classList.toggle('on',ghost);$('#bHw').classList.toggle('on',showHw);applyGhost()};
+  $('#bHw').onclick=e=>{showHw=!showHw;e.target.classList.toggle('on',showHw);applyGhost()};
   $('#expl').oninput=e=>{expl=e.target.value/100};
   init3D();refreshAll();
   try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
