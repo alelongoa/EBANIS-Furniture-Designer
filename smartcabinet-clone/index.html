@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cabinet Studio – Fase 2</title>
+<title>Cabinet Studio – Fase 3</title>
 <meta name="claude:search" content="Progettista di mobili parametrici con preventivo, listino, tempi e stampa. Progettista di mobili parametrici a corpo: imposti dimensioni, spessore, ripiani, ante e cassetti e vedi il mobile in 3D da ruotare, con ante e cassetti apribili e vista esplosa. Genera la distinta di taglio, la lista della ferramenta e dei materiali. Simile a un software CAD per falegnami come SmartCabinet o KorpusCraft.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0f766e">
@@ -52,14 +52,15 @@ h3{margin:18px 0 8px;font-size:14px}h3:first-child{margin-top:0}
 .note{color:var(--mut);font-size:12px;margin-top:8px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px}.card h3{margin-top:0}
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}.pgrid label{font-size:12px;color:var(--mut)}.pgrid input{width:100%;padding:5px 8px;border:1px solid var(--line);border-radius:6px;font:inherit}
+.lblgrid{display:grid;grid-template-columns:repeat(auto-fill,70mm);gap:3mm}.lbl{border:1px solid #333;width:70mm;height:38mm;padding:2mm;font-size:9px;overflow:hidden;line-height:1.35}
 .pv{display:none;position:fixed;inset:0;background:#cfd3da;overflow:auto;z-index:50}.pvbar{position:sticky;top:0;background:#fff;padding:8px 12px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
 .paper{background:#fff;max-width:800px;margin:16px auto;padding:36px;min-height:600px;box-shadow:0 2px 10px rgba(0,0,0,.2)}.paper h1{font-size:22px;margin-top:0}.paper small{color:#555}
-@media print{body>*:not(#pv){display:none!important}.pvbar{display:none}.pv{position:static;background:#fff;overflow:visible}.paper{box-shadow:none;margin:0;max-width:none}}
+@media print{.lbl{break-inside:avoid}.nop{display:none}body>*:not(#pv){display:none!important}.pvbar{display:none}.pv{position:static;background:#fff;overflow:visible}.paper{box-shadow:none;margin:0;max-width:none}}
 @media(max-width:820px){.grid2{grid-template-columns:1fr}main{grid-template-columns:1fr;height:auto}aside{border-right:0;border-bottom:1px solid var(--line);max-height:none}.content{height:80vh}html,body{height:auto}}
 </style>
 </head>
 <body>
-<header><h1>Cabinet Studio</h1><span class="tag">Fase 2 · progettazione, ferramenta, preventivi</span></header>
+<header><h1>Cabinet Studio</h1><span class="tag">Fase 3 · progettazione, preventivi, produzione</span></header>
 <main>
 <aside id="side"></aside>
 <div class="content">
@@ -68,6 +69,7 @@ h3{margin:18px 0 8px;font-size:14px}h3:first-child{margin-top:0}
     <button data-t="pcut">Distinta di taglio</button>
     <button data-t="phw">Ferramenta e materiali</button>
     <button data-t="pq">Preventivo</button>
+    <button data-t="pprod">Produzione</button>
   </div>
   <div class="pane on" id="p3d">
     <canvas id="cv"></canvas>
@@ -82,6 +84,7 @@ h3{margin:18px 0 8px;font-size:14px}h3:first-child{margin-top:0}
   <div class="pane" id="pcut"><div class="scroll" id="cutBox"></div></div>
   <div class="pane" id="phw"><div class="scroll" id="hwBox"></div></div>
   <div class="pane" id="pq"><div class="scroll" id="qBox"></div></div>
+  <div class="pane" id="pprod"><div class="scroll" id="prodBox"></div></div>
 </div>
 </main>
 <div id="pv" class="pv"><div class="pvbar"><button id="pvPrint" class="pri">Stampa</button><button id="pvClose">Chiudi</button><span class="note">Se «Stampa» non risponde in questa pagina, usa il menu del browser o l'app installata.</span></div><div class="paper" id="paper"></div></div>
@@ -126,10 +129,10 @@ function build(p){
   const hc=h-pl,parts=[],hw=[],H=[],doorsInfo=[],drInfo=[],shelfYs=[];
   const add=o=>{o.q=1;parts.push(o);return o};
   const S=(n,m,tt,L,W,box,e,grp,ex)=>add(Object.assign({n,m,t:tt,L,W,box,e:e||0,grp:grp||null},ex||{}));
-  S('Fianco','c',t,hc,d,[0,pl,0,t,hc,d],hc);
-  S('Fianco','c',t,hc,d,[w-t,pl,0,t,hc,d],hc);
-  S('Fondo','c',t,w-2*t,d-b,[t,pl,b,w-2*t,t,d-b],w-2*t);
-  S('Top','c',t,w-2*t,d-b,[t,h-t,b,w-2*t,t,d-b],w-2*t);
+  const sideL=S('Fianco','c',t,hc,d,[0,pl,0,t,hc,d],hc);
+  const sideR=S('Fianco','c',t,hc,d,[w-t,pl,0,t,hc,d],hc);
+  const botP=S('Fondo','c',t,w-2*t,d-b,[t,pl,b,w-2*t,t,d-b],w-2*t);
+  const topP=S('Top','c',t,w-2*t,d-b,[t,h-t,b,w-2*t,t,d-b],w-2*t);
   S('Schiena','b',b,hc-2*t,w-2*t,[t,pl+t,0,w-2*t,hc-2*t,b],0);
   if(pl>0)S('Zoccolo','c',t,w-2*t,pl,[t,0,d-30-t,w-2*t,pl,t],0);
   const FH=hc-4,nd=p.drawers,nD=p.doors;
@@ -137,7 +140,7 @@ function build(p){
   const both=nd>0&&nD>0;
   const drawerTop=pl+2+(nD>0?nd*dhE:0);
   let ib=pl+t;
-  if(both){S('Ripiano fisso','c',t,w-2*t-2,d-b-20,[t+1,drawerTop,b,w-2*t-2,t,d-b-20],w-2*t-2);ib=drawerTop+t}
+  let fixP=null;if(both){fixP=S('Ripiano fisso','c',t,w-2*t-2,d-b-20,[t+1,drawerTop,b,w-2*t-2,t,d-b-20],w-2*t-2);ib=drawerTop+t}
   const ns=(nd>0&&nD===0)?0:p.shelves;
   const space=(h-t)-ib;
   for(let k=0;k<ns;k++){
@@ -150,8 +153,8 @@ function build(p){
     const hp=dH<=900?2:dH<=1600?3:dH<=2200?4:5;
     for(let i=0;i<nD;i++){
       const left=i<nD/2;
-      S('Anta','f',ft,dH,Wd,[2+i*(Wd+g),dY0,d,Wd,dH,ft],2*(Wd+dH),'door'+i,{kind:'door',left});
-      hingesTot+=hp;doorsInfo.push({i,x0:2+i*(Wd+g),Wd,dY0,dH,left,hp});
+      const dp=S('Anta','f',ft,dH,Wd,[2+i*(Wd+g),dY0,d,Wd,dH,ft],2*(Wd+dH),'door'+i,{kind:'door',left});
+      hingesTot+=hp;doorsInfo.push({i,x0:2+i*(Wd+g),Wd,dY0,dH,left,hp,part:dp});
     }
     hw.push(['Cerniere '+p.hinge,hingesTot,'pz','hinge'],['Piastrine cerniera',hingesTot,'pz','plate']);
   }
@@ -160,14 +163,14 @@ function build(p){
       let fh,y;
       if(nD>0){fh=dhE-g;y=pl+2+i*dhE}else{fh=(FH-(nd-1)*g)/nd;y=pl+2+i*(fh+g)}
       const gid='dr'+i;
-      S('Fronte cassetto','f',ft,w-4,fh,[2,y,d,w-4,fh,ft],2*((w-4)+fh),gid,{kind:'drawer'});
+      const fp=S('Fronte cassetto','f',ft,w-4,fh,[2,y,d,w-4,fh,ft],2*((w-4)+fh),gid,{kind:'drawer'});
       const wb=w-2*t-26,L=Math.max(150,Math.floor((d-b-20)/50)*50),hb=Math.max(60,fh-50);
       const x0=t+13,y0=y+20,z0=d-L;
       S('Cassetto fianco','c',dt,L,hb,[x0,y0,z0,dt,hb,L],0,gid,{drawerL:L});
       S('Cassetto fianco','c',dt,L,hb,[x0+wb-dt,y0,z0,dt,hb,L],0,gid);
       S('Cassetto frontale/retro','c',dt,wb-2*dt,hb,[x0+dt,y0,z0,wb-2*dt,hb,dt],0,gid);
       S('Cassetto frontale/retro','c',dt,wb-2*dt,hb,[x0+dt,y0,z0+L-dt,wb-2*dt,hb,dt],0,gid);
-      S('Cassetto fondo','b',4,wb,L,[x0,y0+6,z0,wb,4,L],0,gid);drInfo.push({i,y,fh,L,hb,x0,y0});
+      S('Cassetto fondo','b',4,wb,L,[x0,y0+6,z0,wb,4,L],0,gid);drInfo.push({i,y,fh,L,hb,x0,y0,part:fp});
     }
     hw.push(['Guide cassetto '+p.slide+' (coppia)',nd,'pz','slide']);
   }
@@ -188,7 +191,7 @@ function build(p){
       box('hinge',p.hinge+' (braccio)',cx,y,d-5,40,22,10,gid,0);
       box('hinge','Piastrina cerniera',px,y,d-10,3,45,14,null,0);
     }
-    const hy=Math.min(Math.max(1000,D.dY0+150),D.dY0+D.dH-150),hx=D.left?D.x0+D.Wd-40:D.x0+40,hl=Math.min(200,D.dH*0.3);
+    const hy=Math.min(Math.max(1000,D.dY0+150),D.dY0+D.dH-150),hx=D.left?D.x0+D.Wd-40:D.x0+40,hl=Math.min(200,D.dH*0.3);D.hh={hy,hx,hl};
     box('handle','Maniglia',hx,hy,d+ft+18,10,hl,8,gid,1);
     box('handle','Maniglia',hx,hy+hl/2-5,d+ft+7,10,10,14,gid,0);box('handle','Maniglia',hx,hy-hl/2+5,d+ft+7,10,10,14,gid,0);
   });
@@ -196,7 +199,7 @@ function build(p){
     const gid='dr'+D.i,cz=d-D.L/2,cy=D.y0+25;
     box('slide',p.slide,t+2,cy,cz,4,22,D.L,null,1);box('slide',p.slide,w-t-2,cy,cz,4,22,D.L,null,0);
     box('slide',p.slide+' (mobile)',t+7,cy,cz,4,18,D.L,gid,0);box('slide',p.slide+' (mobile)',w-t-7,cy,cz,4,18,D.L,gid,0);
-    const hl=Math.min(192,(w-4)*0.3),hy=D.y+D.fh/2;
+    const hl=Math.min(192,(w-4)*0.3),hy=D.y+D.fh/2;D.hh={hy,hl};
     box('handle','Maniglia',w/2,hy,d+ft+18,hl,10,8,gid,1);
     box('handle','Maniglia',w/2-hl/2+5,hy,d+ft+7,10,10,14,gid,0);box('handle','Maniglia',w/2+hl/2-5,hy,d+ft+7,10,10,14,gid,0);
   });
@@ -217,6 +220,27 @@ function build(p){
     if(w>1500)fp.push([w/3,d/2],[2*w/3,d/2]);
     fp.forEach(q=>cyl('foot','Piedino regolabile',q[0],pl/2,q[1],20,pl,'y',null,1));
   }
+  const hole=(pt,u,v,dm,pr,face,type)=>{if(pt)(pt.holes=pt.holes||[]).push({u,v,d:dm,pr,face,type})};
+  const JS={'Confirmat':[[7,t,'est','Confirmat Ø7 passante'],[5,50,'bordo','Confirmat Ø5×50']],
+    'Spinotto + colla':[[8,15,'int','Spinotto Ø8×15'],[8,15,'bordo','Spinotto Ø8×15']],
+    'Clamex P':[[10,12,'int','Clamex P Ø10×12'],[10,12,'bordo','Clamex P Ø10×12']],
+    'Cabineo':[[15,12,'est','Cabineo calotta Ø15×12'],[8,34,'bordo','Cabineo Ø8×34']]}[p.joint];
+  [{y:pl+t/2,pan:botP},{y:h-t/2,pan:topP}].concat(fixP?[{y:drawerTop+t/2,pan:fixP}]:[]).forEach(lv=>zs.forEach(z=>{
+    [sideL,sideR].forEach((sp,si)=>{hole(sp,lv.y-pl,z,...JS[0]);hole(lv.pan,si?lv.pan.L:0,z-b,...JS[1])});
+  }));
+  shelfYs.forEach(y=>[sideL,sideR].forEach(sp=>[b+37,d-20-37].forEach(z=>hole(sp,y-3-pl,z,5,12,'int','Reggiripiano Ø5×12'))));
+  doorsInfo.forEach(D=>{
+    for(let k=0;k<D.hp;k++){
+      const y=D.dY0+100+k*(D.dH-200)/(D.hp-1),sp=D.left?sideL:sideR;
+      hole(D.part,y-D.dY0,D.left?22.5:D.Wd-22.5,35,12,'int','Tazza cerniera Ø35×12');
+      hole(sp,y-pl-16,d-37,5,12,'int','Piastrina cerniera Ø5×12');hole(sp,y-pl+16,d-37,5,12,'int','Piastrina cerniera Ø5×12');
+    }
+    [-1,1].forEach(q=>hole(D.part,D.hh.hy+q*(D.hh.hl/2-5)-D.dY0,D.hh.hx-D.x0,5,ft,'est','Maniglia Ø5 passante'));
+  });
+  drInfo.forEach(D=>{
+    [-1,1].forEach(q=>hole(D.part,w/2+q*(D.hh.hl/2-5)-2,D.fh/2,5,ft,'est','Maniglia Ø5 passante'));
+    [d-37,d-165,d-293].filter(z=>z>b+30).forEach(z=>[sideL,sideR].forEach(sp=>hole(sp,D.y0+25-pl,z,5,12,'int','Guida cassetto Ø5×12')));
+  });
   return{parts,hw,H};
 }
 function matLabel(m,t){return m==='c'?MATS[P.mc].n:m==='f'?MATS[P.mf].n:'Fibra '+t+' mm'}
@@ -452,7 +476,7 @@ function loop(){
 /* ---------- fase 2: preventivi ---------- */
 const DEFPR={mat:{bianco:22,rovere:38,noce:55,grigio:26,antracite:30,nero:32,fibra:6},waste:15,edge:1.2,
   hw:{hinge:4.5,plate:1.5,slide:14,handle:6,joint:0.45,pin:0.1,screw:0.05,foot:1.2},rate:35,
-  t:{cut:1.5,edge:1.5,drill:1,asm:25,door:12,drawer:20,shelf:4},markup:30,vat:22};
+  t:{cut:1.5,edge:1.5,drill:1,asm:25,door:12,drawer:20,shelf:4},markup:30,vat:22,sheetL:2800,sheetW:2070,kerf:4,trim:10,rot:0,nest:0};
 const PRF=[
  ['Pannelli €/m²',[['mat.bianco','Bianco'],['mat.rovere','Rovere'],['mat.noce','Noce'],['mat.grigio','Grigio'],['mat.antracite','Antracite'],['mat.nero','Nero'],['mat.fibra','Fibra (schiena/fondi)'],['waste','Sfrido %']]],
  ['Bordo e ferramenta €',[['edge','Bordo €/m'],['hw.hinge','Cerniera'],['hw.plate','Piastrina'],['hw.slide','Guida cassetto (coppia)'],['hw.handle','Maniglia'],['hw.joint','Giunzione'],['hw.pin','Reggiripiano'],['hw.screw','Chiodi/viti schiena'],['hw.foot','Piedino']]],
@@ -494,8 +518,13 @@ function costOf(p){
 }
 function totals(){
   const T={pan:0,edge:0,hw:0,labor:0,cost:0,hrs:{taglio:0,bordatura:0,foratura:0,montaggio:0},hours:0};
+  QT.lines.forEach(l=>{l.c=costOf(l.p)});
+  if(PR.nest&&QT.lines.length){
+    const base=QT.lines.reduce((a,l)=>a+l.c.pan*l.qty,0);
+    if(base>0){const f=nestCost(nestAll(collectItems('quote')))/base;QT.lines.forEach(l=>{l.c.cost+=l.c.pan*(f-1);l.c.pan*=f})}
+  }
   QT.lines.forEach(l=>{
-    const c=costOf(l.p),q=l.qty;l.c=c;
+    const c=l.c,q=l.qty;
     T.pan+=c.pan*q;T.edge+=c.edge*q;T.hw+=c.hw*q;T.labor+=c.labor*q;T.cost+=c.cost*q;T.hours+=c.hours*q;
     for(const k in T.hrs)T.hrs[k]+=c.hrs[k]*q;
   });
@@ -561,6 +590,7 @@ const dimTxt=p=>`${p.w}×${p.h}×${p.d} mm · ${p.doors} ante, ${p.drawers} cass
 function updateQuote(){
   if(!$('#qLines'))return;
   const T=totals();
+  if($('#prNest0')&&SCOPE==='quote')renderProd();
   let h='<table><tr><th>Mobile</th><th class="n">Q.tà</th><th class="n">Costo unit.</th><th class="n">Prezzo unit.</th><th class="n">Importo</th><th></th></tr>';
   QT.lines.forEach((l,i)=>{h+=`<tr><td><b>${esc(l.name)}</b><br><span class="note">${dimTxt(l.p)}</span></td><td class="n"><input type="number" min="1" value="${l.qty}" data-q="${i}" style="width:60px"></td><td class="n">${eur(l.c.cost)}</td><td class="n">${eur(unitPrice(l))}</td><td class="n">${eur(unitPrice(l)*l.qty)}</td><td><button data-open="${i}">Apri</button> <button data-rm="${i}">Rimuovi</button></td></tr>`});
   if(!QT.lines.length)h+='<tr><td colspan="6" class="note">Nessun mobile. Progetta un mobile e premi «Aggiungi mobile corrente».</td></tr>';
@@ -594,11 +624,186 @@ function openPrint(){
   $('#pv').style.display='block';
 }
 
+/* ---------- fase 3: produzione ---------- */
+const C39={'0':'nnnwwnwnn','1':'wnnwnnnnw','2':'nnwwnnnnw','3':'wnwwnnnnn','4':'nnnwwnnnw','5':'wnnwwnnnn','6':'nnwwwnnnn','7':'nnnwnnwnw','8':'wnnwnnwnn','9':'nnwwnnwnn','A':'wnnnnwnnw','B':'nnwnnwnnw','C':'wnwnnwnnn','D':'nnnnwwnnw','E':'wnnnwwnnn','F':'nnwnwwnnn','G':'nnnnnwwnw','H':'wnnnnwwnn','I':'nnwnnwwnn','J':'nnnnwwwnn','K':'wnnnnnnww','L':'nnwnnnnww','M':'wnwnnnnwn','N':'nnnnwnnww','O':'wnnnwnnwn','P':'nnwnwnnwn','Q':'nnnnnnwww','R':'wnnnnnwwn','S':'nnwnnnwwn','T':'nnnnwnwwn','U':'wwnnnnnnw','V':'nwwnnnnnw','W':'wwwnnnnnn','X':'nwnnwnnnw','Y':'wwnnwnnnn','Z':'nwwnwnnnn','-':'nwnnnnwnw','.':'wwnnnnwnn',' ':'nwwnnnwnn','*':'nwnnwnwnn'};
+function code39(txt){
+  let x=0,bars='';
+  for(const ch of '*'+txt.toUpperCase()+'*'){
+    const pat=C39[ch];if(!pat)continue;
+    for(let i=0;i<9;i++){const wd=pat[i]==='w'?3:1;if(i%2===0)bars+=`<rect x="${x}" y="0" width="${wd}" height="10"/>`;x+=wd}
+    x+=1;
+  }
+  return `<svg viewBox="0 0 ${x} 10" preserveAspectRatio="none" style="width:100%;height:9mm;display:block">${bars}</svg>`;
+}
+const matKey=(p,m)=>m==='c'?p.mc:m==='f'?p.mf:'fibra';
+const matName=(k,t)=>k==='fibra'?'Fibra '+t+' mm':MATS[k].n+' '+t+' mm';
+function collectItems(scope){
+  const src=(scope==='quote'&&QT.lines.length)?QT.lines.map((l,i)=>({p:l.p,name:l.name,q:l.qty,i})):[{p:P,name:P.name,q:1,i:0}];
+  const items=[];
+  src.forEach(s=>{
+    for(let c=0;c<s.q;c++){
+      const mob='M'+(s.i+1)+(s.q>1?(c<26?String.fromCharCode(65+c):String(c+1)):'');
+      build(s.p).parts.forEach((pt,k)=>{
+        const mk=matKey(s.p,pt.m);
+        items.push({id:mob+'-'+String(k+1).padStart(3,'0'),mob,mobName:s.name,n:pt.n,t:pt.t,L:pt.L,W:pt.W,e:pt.e,holes:pt.holes||[],mk,key:mk+'|'+pt.t,matName:matName(mk,pt.t)});
+      });
+    }
+  });
+  return items;
+}
+function nestAll(items){
+  const U={w:PR.sheetL-2*PR.trim,h:PR.sheetW-2*PR.trim},K=PR.kerf,groups={};
+  items.forEach(it=>{(groups[it.key]=groups[it.key]||{key:it.key,label:it.matName,mk:it.mk,t:it.t,items:[],sheets:[],un:[]}).items.push(it)});
+  const put=(sh,row,it,w,h,r)=>{sh.pl.push({it,x:row.x,y:row.y,w,h,r});row.x+=w+K};
+  Object.values(groups).forEach(g=>{
+    g.items.slice().sort((a,b)=>b.W-a.W||b.L-a.L).forEach(it=>{
+      const opts=[[it.L,it.W,0]];if(PR.rot)opts.push([it.W,it.L,1]);
+      let done=false;
+      for(const sh of g.sheets){
+        for(const [w,h,r] of opts){
+          const row=sh.rows.find(rw=>h<=rw.h&&rw.x+w<=U.w);
+          if(row){put(sh,row,it,w,h,r);done=true;break}
+        }
+        if(done)break;
+        for(const [w,h,r] of opts){
+          if(w<=U.w&&sh.y+h<=U.h){const row={y:sh.y,h,x:0};sh.rows.push(row);sh.y+=h+K;put(sh,row,it,w,h,r);done=true;break}
+        }
+        if(done)break;
+      }
+      if(!done){
+        const o=opts.find(([w,h])=>w<=U.w&&h<=U.h);
+        if(!o){g.un.push(it);return}
+        const sh={rows:[],y:0,pl:[]},row={y:0,h:o[1],x:0};
+        g.sheets.push(sh);sh.rows.push(row);sh.y=o[1]+K;put(sh,row,it,o[0],o[1],o[2]);
+      }
+    });
+  });
+  return Object.values(groups);
+}
+const sheetArea=()=>PR.sheetL*PR.sheetW/1e6;
+const nestCost=G=>G.reduce((a,g)=>a+g.sheets.length*sheetArea()*(PR.mat[g.mk]||0),0);
+const hue=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return h};
+function sheetSVG(sh){
+  const W=PR.sheetL,H=PR.sheetW,tr=PR.trim;
+  let s=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:760px;background:#fff;border:1px solid #aaa;display:block">`;
+  s+=`<rect x="${tr}" y="${tr}" width="${W-2*tr}" height="${H-2*tr}" fill="none" stroke="#bbb" stroke-width="3" stroke-dasharray="14 10"/>`;
+  sh.pl.forEach(q=>{
+    const x=tr+q.x,y=tr+q.y;
+    s+=`<rect x="${x}" y="${y}" width="${q.w}" height="${q.h}" fill="hsl(${hue(q.it.n)},55%,82%)" stroke="#333" stroke-width="3"/>`;
+    if(q.w>260&&q.h>100)s+=`<text x="${x+12}" y="${y+Math.min(60,q.h/3)+4}" font-size="${Math.min(60,q.h/3)}" fill="#222">${esc(q.it.id)}</text>`;
+    if(q.w>420&&q.h>180)s+=`<text x="${x+12}" y="${y+Math.min(60,q.h/3)*2+10}" font-size="${Math.min(46,q.h/4)}" fill="#444">${esc(q.it.n)} ${Math.round(q.it.L)}×${Math.round(q.it.W)}${q.r?' ↻':''}</text>`;
+  });
+  return s+'</svg>';
+}
+function pieceSVG(it){
+  const pad=Math.max(it.L,it.W)*0.08+20,r0=Math.max(it.L,it.W)/160;
+  let s=`<svg viewBox="${-pad} ${-pad} ${it.L+2*pad} ${it.W+2*pad}" style="width:100%;max-width:760px;background:#fff;border:1px solid #aaa;display:block">`;
+  s+=`<rect x="0" y="0" width="${it.L}" height="${it.W}" fill="#f6f1e7" stroke="#333" stroke-width="${r0/2}"/>`;
+  const col={int:'#2563eb',est:'#dc2626',bordo:'#16a34a'};
+  it.holes.forEach(h=>{
+    const r=Math.max(h.d/2,r0);
+    if(h.face==='bordo')s+=`<rect x="${h.u-r}" y="${h.v-r}" width="${2*r}" height="${2*r}" fill="${col.bordo}"/>`;
+    else s+=`<circle cx="${h.u}" cy="${h.v}" r="${r}" fill="none" stroke="${col[h.face]}" stroke-width="${r0/2}"/><circle cx="${h.u}" cy="${h.v}" r="${r0/3}" fill="${col[h.face]}"/>`;
+  });
+  const fs=r0*4;
+  s+=`<text x="${it.L/2}" y="${-pad/2.5}" font-size="${fs}" text-anchor="middle">L ${Math.round(it.L)} mm</text><text x="${-pad/2.5}" y="${it.W/2}" font-size="${fs}" text-anchor="middle" transform="rotate(-90 ${-pad/2.5} ${it.W/2})">W ${Math.round(it.W)} mm</text>`;
+  return s+'</svg>';
+}
+const n1=x=>(Math.round(x*10)/10).toFixed(1);
+const faceName={int:'INT',est:'EST',bordo:'BORDO'};
+function progText(it){
+  let s=`[COMMENTO]\nCabinet Studio - esportazione generica (non specifica per una macchina)\n[PEZZO]\nID=${it.id} NOME=${it.n} MOBILE=${it.mobName}\nMATERIALE=${it.matName}\n[PARAMETRI]\nN10 G71 LX=${n1(it.L)} LY=${n1(it.W)} LZ=${n1(it.t)}\n[CONTORNATURA]\n`;
+  s+=`N10 G0 X0.0 Y0.0\nN20 G1 X${n1(it.L)} Y0.0\nN30 G1 X${n1(it.L)} Y${n1(it.W)}\nN40 G1 X0.0 Y${n1(it.W)}\nN50 G1 X0.0 Y0.0\n[FORATURA]\n`;
+  it.holes.slice().sort((a,b)=>a.u-b.u||a.v-b.v).forEach((h,i)=>{
+    s+=`N${100+i*10} FACCIA=${faceName[h.face]} X${n1(h.u)} Y${n1(h.v)}${h.face==='bordo'?' Z'+n1(it.t/2):''} D=${n1(h.d)} PRF=${n1(h.pr)} TIPO="${h.type}"\n`;
+  });
+  return s+'%\n';
+}
+function csvHoles(items){
+  const c=x=>String(x).replace('.',',');
+  const rows=['Id;Mobile;Pezzo;Lunghezza;Larghezza;Spessore;Faccia;X;Y;Diametro;Profondita;Tipo'];
+  items.forEach(it=>it.holes.forEach(h=>rows.push([it.id,it.mobName,it.n,c(n1(it.L)),c(n1(it.W)),it.t,faceName[h.face],c(n1(h.u)),c(n1(h.v)),c(n1(h.d)),c(n1(h.pr)),h.type].join(';'))));
+  return rows.join('\n');
+}
+function csvNest(G){
+  const rows=['Gruppo;Pannello;Id;Pezzo;X;Y;Lunghezza;Larghezza;Ruotato'];
+  G.forEach(g=>g.sheets.forEach((sh,k)=>sh.pl.forEach(q=>rows.push([g.label,k+1,q.it.id,q.it.n,Math.round(PR.trim+q.x),Math.round(PR.trim+q.y),Math.round(q.w),Math.round(q.h),q.r?'si':'no'].join(';')))));
+  return rows.join('\n');
+}
+let SCOPE='cur',SELID='',PRODITEMS=[],PRODG=[];
+function buildProdUI(){
+  $('#prodBox').innerHTML=`<div class="card"><h3>Impostazioni</h3><div class="pgrid">
+    <div><label>Ambito</label><select id="prScope"><option value="cur">Progetto corrente</option><option value="quote">Tutti i mobili del preventivo</option></select></div>
+    <div><label>Pannello grezzo – lunghezza mm</label><input type="number" data-ns="sheetL"></div>
+    <div><label>Pannello grezzo – larghezza mm</label><input type="number" data-ns="sheetW"></div>
+    <div><label>Larghezza lama mm</label><input type="number" data-ns="kerf"></div>
+    <div><label>Rifilo per lato mm</label><input type="number" data-ns="trim"></div>
+    <div><label><input type="checkbox" id="prRot"> Consenti rotazione (senza venatura)</label></div>
+    <div><label><input type="checkbox" id="prNest"> Costo pannelli del preventivo da nesting</label></div></div></div>
+  <div class="card"><h3>Nesting</h3><div id="prNest0"></div></div>
+  <div class="card"><h3>Fori per pezzo</h3><div id="prHoles"></div></div>
+  <div class="card"><h3>Etichette ed esportazione</h3><div class="btns">
+    <button id="exLbl" class="pri">Anteprima etichette</button><button id="exHoles">Fori (CSV)</button><button id="exNest">Nesting (CSV)</button>
+    <button id="exOne">Programma del pezzo selezionato</button><button id="exAll">Tutti i programmi</button><button id="exCopy">Copia</button></div>
+    <textarea id="prOut" readonly rows="10" style="width:100%;margin-top:8px;font:12px/1.3 monospace;border:1px solid var(--line);border-radius:6px;padding:6px"></textarea>
+    <div class="note" id="prMsg">Formato generico: da adattare al tuo macchinario. I file non si scaricano dal link privato, quindi si copia il testo.</div></div>`;
+  $('#prScope').onchange=e=>{SCOPE=e.target.value;renderProd()};
+  document.querySelectorAll('[data-ns]').forEach(el=>{el.value=PR[el.dataset.ns];el.oninput=()=>{PR[el.dataset.ns]=Math.max(0,+el.value||0);jset(QK+'.price',PR);updateQuote();renderProd()}});
+  $('#prRot').checked=!!PR.rot;$('#prRot').onchange=e=>{PR.rot=e.target.checked?1:0;jset(QK+'.price',PR);updateQuote();renderProd()};
+  $('#prNest').checked=!!PR.nest;$('#prNest').onchange=e=>{PR.nest=e.target.checked?1:0;jset(QK+'.price',PR);updateQuote();renderProd()};
+  const out=t=>{$('#prOut').value=t};
+  $('#exHoles').onclick=()=>out(csvHoles(PRODITEMS));
+  $('#exNest').onclick=()=>out(csvNest(PRODG));
+  $('#exOne').onclick=()=>{const it=PRODITEMS.find(x=>x.id===SELID);out(it?progText(it):'Seleziona un pezzo nella tabella dei fori.')};
+  $('#exAll').onclick=()=>out(PRODITEMS.map(progText).join('\n'));
+  $('#exCopy').onclick=()=>{const t=$('#prOut').value;const ok=()=>{$('#prMsg').textContent='Testo copiato negli appunti.'};
+    try{navigator.clipboard.writeText(t).then(ok,()=>{$('#prOut').select();$('#prMsg').textContent='Selezionato: copia con Ctrl+C.'})}catch(e){$('#prOut').select()}};
+  $('#exLbl').onclick=openLabels;
+  renderProd();
+}
+function renderProd(){
+  if(!$('#prNest0'))return;
+  $('#prScope').value=SCOPE;
+  PRODITEMS=collectItems(SCOPE);PRODG=nestAll(PRODITEMS);
+  let h='<table><tr><th>Materiale</th><th class="n">Pezzi</th><th class="n">Pannelli</th><th class="n">Utilizzo</th><th class="n">Costo pannelli</th></tr>';
+  PRODG.forEach(g=>{
+    const used=g.items.reduce((a,i)=>a+i.L*i.W,0)/1e6-g.un.reduce((a,i)=>a+i.L*i.W,0)/1e6,tot=g.sheets.length*sheetArea();
+    h+=`<tr><td>${esc(g.label)}</td><td class="n">${g.items.length}</td><td class="n">${g.sheets.length}</td><td class="n">${tot?f1(used/tot*100):0}%</td><td class="n">${eur(g.sheets.length*sheetArea()*(PR.mat[g.mk]||0))}</td></tr>`;
+    if(g.un.length)h+=`<tr><td colspan="5" style="color:#b91c1c">${g.un.length} pezzi non entrano nel pannello (${g.un.map(i=>esc(i.id)).join(', ')})</td></tr>`;
+  });
+  h+=`<tr style="font-weight:700"><td>Totale</td><td class="n">${PRODITEMS.length}</td><td class="n">${PRODG.reduce((a,g)=>a+g.sheets.length,0)}</td><td></td><td class="n">${eur(nestCost(PRODG))}</td></tr></table>`;
+  PRODG.forEach(g=>g.sheets.forEach((sh,k)=>{
+    const u=sh.pl.reduce((a,q)=>a+q.w*q.h,0)/1e6/sheetArea()*100;
+    h+=`<h3>${esc(g.label)} – pannello ${k+1} di ${g.sheets.length} (utilizzo ${f1(u)}%)</h3>${sheetSVG(sh)}`;
+  }));
+  h+=`<div class="note">Lunghezza dei pezzi lungo il verso della venatura (asse X del pannello). Rifilo ${PR.trim} mm per lato, lama ${PR.kerf} mm.</div>`;
+  $('#prNest0').innerHTML=h;
+  const withH=PRODITEMS.filter(i=>i.holes.length);
+  if(!withH.find(i=>i.id===SELID))SELID=withH.length?withH[0].id:'';
+  const it=PRODITEMS.find(i=>i.id===SELID);
+  let t='<div class="grid2"><div style="max-height:420px;overflow:auto"><table><tr><th>Id</th><th>Pezzo</th><th class="n">Fori</th></tr>';
+  withH.forEach(i=>{t+=`<tr data-sel="${i.id}" style="cursor:pointer;${i.id===SELID?'background:var(--acc2)':''}"><td>${esc(i.id)}</td><td>${esc(i.n)}</td><td class="n">${i.holes.length}</td></tr>`});
+  t+='</table></div><div>';
+  if(it){
+    t+=`<b>${esc(it.id)} · ${esc(it.n)} · ${Math.round(it.L)}×${Math.round(it.W)}×${it.t} mm</b>${pieceSVG(it)}<div class="note"><span style="color:#2563eb">●</span> faccia interna &nbsp;<span style="color:#dc2626">●</span> faccia esterna/a vista &nbsp;<span style="color:#16a34a">■</span> foro sul bordo. Origine: angolo in basso a sinistra.</div>`;
+    t+='<table style="margin-top:8px"><tr><th>Faccia</th><th class="n">X</th><th class="n">Y</th><th class="n">Ø</th><th class="n">Prof.</th><th>Tipo</th></tr>';
+    it.holes.slice().sort((a,b)=>a.u-b.u||a.v-b.v).forEach(x=>{t+=`<tr><td>${faceName[x.face]}</td><td class="n">${n1(x.u)}</td><td class="n">${n1(x.v)}</td><td class="n">${n1(x.d)}</td><td class="n">${n1(x.pr)}</td><td>${esc(x.type)}</td></tr>`});
+    t+='</table>';
+  }
+  $('#prHoles').innerHTML=t+'</div></div>';
+  document.querySelectorAll('[data-sel]').forEach(el=>el.onclick=()=>{SELID=el.dataset.sel;renderProd()});
+}
+function openLabels(){
+  const L=PRODITEMS.map(it=>`<div class="lbl"><b>${esc(it.id)}</b> ${esc(it.mobName)}<br>${esc(it.n)} · ${Math.round(it.L)}×${Math.round(it.W)}×${it.t}<br>${esc(it.matName)} · bordo ${f1(it.e/1000)} m<div style="margin-top:1mm">${code39(it.id)}</div></div>`).join('');
+  $('#paper').innerHTML=`<h1 class="nop">Etichette (${PRODITEMS.length})</h1><div class="lblgrid">${L}</div>`;
+  $('#pv').style.display='block';
+}
+
 /* ---------- avvio ---------- */
 function refreshAll(){
   sanitize();
   const model=build(P);
-  renderTables(model);rebuild3D(model);
+  renderTables(model);rebuild3D(model);if(typeof renderProd==='function'&&$('#prNest0'))renderProd();
 }
 function start(){
   buildSide();sanitize();refreshUI();
@@ -613,7 +818,7 @@ function start(){
   $('#bGhost').onclick=e=>{ghost=!ghost;showHw=ghost;e.target.classList.toggle('on',ghost);$('#bHw').classList.toggle('on',showHw);applyGhost()};
   $('#bHw').onclick=e=>{showHw=!showHw;e.target.classList.toggle('on',showHw);applyGhost()};
   $('#expl').oninput=e=>{expl=e.target.value/100};
-  init3D();refreshAll();buildQuoteUI();
+  init3D();refreshAll();buildQuoteUI();buildProdUI();
   $('#pvClose').onclick=()=>{$('#pv').style.display='none'};
   $('#pvPrint').onclick=()=>{try{window.print()}catch(e){}};
   try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
